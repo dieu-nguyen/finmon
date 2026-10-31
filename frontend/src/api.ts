@@ -55,7 +55,7 @@ export type MarketDay = {
 };
 
 export type MarketSummary = {
-  sessions: 7 | 30;
+  sessions: number;
   as_of: string | null;
   index: {
     close: number | null;
@@ -216,8 +216,7 @@ export type NamedScan = {
 
 export const api = {
   health: () => req<Health>("/api/health"),
-  marketSummary: (sessions: 7 | 30, init?: RequestInit) =>
-    req<MarketSummary>(`/api/market/summary?sessions=${sessions}`, init),
+  marketSummary: (init?: RequestInit) => req<MarketSummary>("/api/market/summary", init),
   symbols: (q = "", init?: RequestInit) => req<SymbolPage>(`/api/symbols${q}`, init),
   symbol: (ticker: string, init?: RequestInit) => req<SymbolRow>(`/api/symbols/${encodeURIComponent(ticker)}`, init),
   bars: (ticker: string, range?: CandleQuery, init?: RequestInit) => req<Bar[]>(withRange(`/api/symbols/${ticker}/bars`, range), init),
