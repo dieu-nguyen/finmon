@@ -666,6 +666,17 @@ h1, h2, h3 { margin: 0; }
   overflow: auto;
 }
 .rail-body > button { width: 100%; }
+.symbol-trade-meta {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--fs-xs);
+}
+.symbol-trade-meta b {
+  font-weight: 600;
+  color: var(--text);
+}
 .note-box {
   flex: 1;
   min-height: 280px;

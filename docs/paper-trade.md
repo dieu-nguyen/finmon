@@ -45,6 +45,8 @@ The command row: Buy or Sell, ticker, quantity, last (when that ticker resolves)
 
 Open lots: ticker (opens the symbol chart), name, qty, avg, last, value, P&L. Fills: the latest 20 matching the fill filters, newest first, time, side, ticker, qty, price, realized. The fill toolbar is Range (All, Today, 7d, 30d in ICT), Symbol (one ticker, not the catalog), and Result (All, Win, Lose). Win is realized P&L above zero; Lose is below zero. Buys stay out of Win and Lose. Reset restores the starting book.
 
+The symbol rail has a **Trade** tab, after Alert and before Scan. The ticker is the open chart; there is no ticker field. Opening that tab loads `/api/paper?ticker=` for this name. Opening the symbol does not. Cash, last, and this lot (qty and unrealized) sit above Buy/Sell, quantity, and Fill. The same POST fills the book.
+
 ---
 
 ## 4. Fill
@@ -88,7 +90,7 @@ Prices and cash are integer đồng.
 - Insufficient cash, insufficient shares, unknown ticker, no last, and index are rejected and leave the book unchanged.
 - Reset restores starting cash.
 - Fills: `ticker` keeps that symbol; `result=win` keeps positive realized; `result=lose` keeps negative realized; `from`/`to` are inclusive ICT days.
-- UI: empty book, a filled buy shows the lot and profit, a 400 shows the API detail, Reset returns to the empty book. Range, Symbol, and Win/Lose narrow the fill request and cancel the previous one.
+- UI: empty book, a filled buy shows the lot and profit, a 400 shows the API detail, Reset returns to the empty book. Range, Symbol, and Win/Lose narrow the fill request and cancel the previous one. The symbol Trade tab fills this ticker without a ticker field, and does not fetch the book until that tab opens.
 
 ---
 

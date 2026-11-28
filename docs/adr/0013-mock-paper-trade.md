@@ -13,6 +13,8 @@ One paper account. Starting cash is 1,000,000,000 đồng. A buy or sell command
 
 The screen is **Trade**. First paint is the book: cash, equity, unrealized, realized, total P&L. The command is ticker, side, and a whole-share quantity. Positions follow. Fills are one page of 20, narrowed by ICT range, one symbol, and win or lose. The catalog is not loaded. Typing a ticker looks up that one name for last. Reset restores starting cash and clears lots and fills.
 
+The same fill lives on the symbol rail **Trade** tab. The ticker is the open chart. Opening the tab loads that book; opening the symbol does not. Scan stays last.
+
 Tradeable names are listed stock and ETF. Indices and bonds are rejected. A sell may not exceed the shares already held. There is no short, no fee, no lot-size rule, and no limit or stop.
 
 Unrealized is mark-to-market on remaining cost. Realized is booked on a sell against that cost. Total P&L is equity minus starting cash.

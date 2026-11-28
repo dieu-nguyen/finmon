@@ -12,6 +12,7 @@ import { MultiSelect } from "../components/MultiSelect";
 import { markFrom, patternLabel, stateLabel, type PatternMark } from "../chart/patternMarks";
 import { patternMenuOptions } from "../patterns/catalog";
 import { formatScannedAt } from "../time";
+import { SymbolTrade } from "./SymbolTrade";
 
 type SavedHit = {
   pattern: string;
@@ -22,7 +23,7 @@ type SavedHit = {
   scannedAt?: string | null;
 };
 
-const SIDE_TABS = ["Company", "Note", "Alert", "Scan"];
+const SIDE_TABS = ["Company", "Note", "Alert", "Trade", "Scan"];
 const patternOptions = patternMenuOptions();
 
 function rankMatches(rows: NamedMatch[]): NamedMatch[] {
@@ -481,6 +482,7 @@ export function SymbolPage() {
                 <Button type="submit">Add alert</Button>
               </form>
             ) : null}
+            {tab === "Trade" ? <SymbolTrade ticker={t} last={last} /> : null}
             {tab === "Scan" ? (
               <div className="scan-panel" aria-label="Named patterns">
                 <MultiSelect
