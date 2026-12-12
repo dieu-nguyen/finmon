@@ -113,6 +113,7 @@ export type ScanHit = {
   volume?: number | null;
   industry?: string | null;
   market_cap?: number | null;
+  watchlist?: boolean;
 };
 
 export type PatternHits = {

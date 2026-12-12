@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.clients.telegram import TelegramSender
 from app.config import Settings
 from app.jobs.pattern_scan import format_named_message, load_windows, run_pattern_scan, wait_background_scans
-from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol
+from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol, WatchlistItem
 from app.patterns import method_for
 from app.patterns.lookalike import MethodResult
 from app.patterns.named import (
@@ -513,6 +513,7 @@ def test_match_row_includes_quote_company_and_age(client, db, monkeypatch):
     db.add(_symbol("VHM", name="Vinhomes"))
     db.add_all(_ohlc("VHM", window))
     db.add(QuoteSnapshot(ticker="VHM", last=150, source="dnse"))
+    db.add(WatchlistItem(ticker="VHM", position=0))
     db.add(
         CompanyCache(
             ticker="VHM",
@@ -532,6 +533,7 @@ def test_match_row_includes_quote_company_and_age(client, db, monkeypatch):
     assert hit["industry"] == "Real estate"
     assert hit["market_cap"] == 1200
     assert hit["sessions_behind"] == 0
+    assert hit["watchlist"] is True
 
 
 def test_ticker_fault_keeps_the_older_hit(client, db, monkeypatch):

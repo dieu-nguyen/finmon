@@ -19,7 +19,7 @@ from app.jobs.pattern_scan import (
     latest_named_run,
     trigger_named_ticker,
 )
-from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol
+from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol, WatchlistItem
 from app.patterns.named import PATTERN_LABELS, PATTERNS
 from app.schemas import (
     CatalogItem,
@@ -272,6 +272,7 @@ def _named_hit_out(
     volume: int | None = None,
     industry: str | None = None,
     market_cap: float | None = None,
+    watchlist: bool = False,
 ) -> HitOut:
     return HitOut(
         ticker=hit.ticker,
@@ -290,6 +291,7 @@ def _named_hit_out(
         volume=volume,
         industry=industry,
         market_cap=market_cap,
+        watchlist=watchlist,
     )
 
 
@@ -558,10 +560,13 @@ def _read_named_market(
     quotes = _quote_facts(db, [hit.ticker for hit in narrowed])
     companies = _company_facts(db, [hit.ticker for hit in narrowed])
     behind = _behind_by_hit(db, narrowed)
+    tickers = [hit.ticker.strip().upper() for hit in narrowed]
+    pinned = set(db.scalars(select(WatchlistItem.ticker).where(WatchlistItem.ticker.in_(tickers))).all()) if tickers else set()
     hit_rows: list[HitOut] = []
     for hit in narrowed:
-        last, change, volume = quotes.get(hit.ticker.strip().upper(), (None, None, None))
-        industry, market_cap = companies.get(hit.ticker.strip().upper(), (None, None))
+        symbol = hit.ticker.strip().upper()
+        last, change, volume = quotes.get(symbol, (None, None, None))
+        industry, market_cap = companies.get(symbol, (None, None))
         hit_rows.append(
             _named_hit_out(
                 hit,
@@ -573,6 +578,7 @@ def _read_named_market(
                 volume=volume,
                 industry=industry,
                 market_cap=market_cap,
+                watchlist=symbol in pinned,
             )
         )
     return NamedMarketOut(
