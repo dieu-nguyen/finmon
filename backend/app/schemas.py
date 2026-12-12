@@ -22,6 +22,8 @@ class SymbolRow(BaseModel):
     last: int | None = None
     change: float | None = None
     volume: int | None = None
+    industry: str | None = None
+    market_cap: float | None = None
     watchlist: bool = False
 
 
@@ -121,6 +123,7 @@ class HitOut(BaseModel):
     volume: int | None = None
     industry: str | None = None
     market_cap: float | None = None
+    watchlist: bool = False
 
 
 class ScanFaultOut(BaseModel):

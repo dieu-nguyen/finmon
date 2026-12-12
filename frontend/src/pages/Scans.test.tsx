@@ -594,7 +594,7 @@ describe("Scans named patterns", () => {
     ]);
   });
 
-  it("pages every current match at 20, newest run first", async () => {
+  it("pages every current match at 20, pinned names then volume", async () => {
     const hits = [
       {
         ticker: "AAA",
@@ -605,6 +605,8 @@ describe("Scans named patterns", () => {
         state: "confirmed",
         pattern: "double_top",
         run_id: 2,
+        volume: 1,
+        watchlist: true,
       },
       {
         ticker: "MMM",
@@ -615,6 +617,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
+        volume: 100,
+        watchlist: false,
       },
     ];
     for (let i = 18; i >= 0; i -= 1) {
@@ -627,6 +631,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
+        volume: 50 - i,
+        watchlist: false,
       });
     }
     vi.stubGlobal(
@@ -652,19 +658,17 @@ describe("Scans named patterns", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) => within(row).getAllByRole("link")[0]?.textContent);
-    expect(tickers()).toEqual([...Array.from({ length: 19 }, (_, i) => `T${String(i).padStart(2, "0")}`), "MMM"]);
-    expect(within(matches.getByRole("row", { name: /T00/ })).getByText("10")).toBeInTheDocument();
-    expect(matches.queryByRole("link", { name: "AAA" })).not.toBeInTheDocument();
+    expect(tickers()).toEqual(["AAA", "MMM", ...Array.from({ length: 18 }, (_, i) => `T${String(i).padStart(2, "0")}`)]);
+    expect(within(matches.getByRole("row", { name: /AAA/ })).getByText("2")).toBeInTheDocument();
+    expect(matches.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA?pattern=double_top");
     expect(matches.getByRole("button", { name: "Next" })).toBeEnabled();
 
     fireEvent.click(matches.getByRole("button", { name: "Next" }));
-    expect(tickers()).toEqual(["AAA"]);
-    expect(within(matches.getByRole("row", { name: /AAA/ })).getByText("2")).toBeInTheDocument();
-    expect(matches.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA?pattern=double_top");
+    expect(tickers()).toEqual(["T18"]);
 
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
-    expect(tickers()[0]).toBe("T00");
-    expect(matches.queryByRole("link", { name: "AAA" })).not.toBeInTheDocument();
+    expect(tickers()[0]).toBe("AAA");
+    expect(matches.queryByRole("link", { name: "T18" })).not.toBeInTheDocument();
   });
 
   it("charts the full look-alike list and pages the hits at 20", async () => {

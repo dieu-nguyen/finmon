@@ -158,6 +158,8 @@ export function Market() {
                 <th className="num">Last</th>
                 <th className="num">Change</th>
                 <th className="num">Volume</th>
+                <th>Industry</th>
+                <th className="num">Market cap</th>
                 <th className="pin-col">
                   <span className="sr-only">Pin</span>
                 </th>
@@ -183,6 +185,8 @@ export function Market() {
                       <ChangeCell value={r.change} />
                     </td>
                     <td className="num">{formatDong(r.volume)}</td>
+                    <td>{r.industry || "—"}</td>
+                    <td className="num">{formatDong(r.market_cap)}</td>
                     <td className="pin-col">
                       <button
                         type="button"

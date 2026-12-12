@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-10-11
 
+The match-list order in the consequences is superseded. The Scans match list puts pinned watchlist symbols first, then trading volume descending, then ticker.
+
 ## Context
 
 Named scans already store a market run and a one-ticker run on `scan_run` and `scan_hit`. Both screens read those stored runs. Taking the newest ok run that covered a ticker made that run supply every pattern for the ticker. A later scan of one pattern dropped the other patterns, even though that run never checked them.
@@ -13,4 +15,4 @@ Named results are one combined list. Both screens read it from `scan_run` and `s
 
 ## Consequences
 
-The Scans page and the symbol Scan tab read this same list. On Scans, the summary chart uses the right-edge session count only. The match list can also narrow by state (all, forming, or confirmed), pattern, and ticker. The page still does not replay the universe: the right-edge check counts `daily_bar` dates after the hit's anchor for those hit tickers only. Matches pages the narrowed list, 20 rows, newest run id first, then score, then ticker. The symbol Scan tab lists the pairs for that symbol. An empty combined list is an empty state. Build spec: `docs/pattern-compare.md`.
+The Scans page and the symbol Scan tab read this same list. On Scans, the summary chart uses the right-edge session count only. The match list can also narrow by state (all, forming, or confirmed), pattern, and ticker. The page still does not replay the universe: the right-edge check counts `daily_bar` dates after the hit's anchor for those hit tickers only. Matches pages the narrowed list, 20 rows. Pinned watchlist symbols come first, then trading volume descending, then ticker. The symbol Scan tab lists the pairs for that symbol. An empty combined list is an empty state. Build spec: `docs/pattern-compare.md`.
