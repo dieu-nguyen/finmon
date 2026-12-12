@@ -1,4 +1,4 @@
-# 0013. A market strip is pinned on every page
+# 0014. A market strip is pinned on every page
 
 Status: accepted
 Date: 2026-10-27
