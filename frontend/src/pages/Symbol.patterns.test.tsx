@@ -69,7 +69,7 @@ function json(body: unknown) {
 }
 
 function tabs() {
-  return screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Trade", "Scan"].includes(button.textContent ?? ""));
+  return screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Scan"].includes(button.textContent ?? ""));
 }
 
 function openScan() {
@@ -130,7 +130,7 @@ describe("Symbol named-pattern readout", () => {
 
     renderSymbol();
     const order = tabs();
-    expect(order.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Trade", "Scan"]);
+    expect(order.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Scan"]);
     expect(order[0]).toHaveTextContent("Company");
     expect(order[0]).not.toHaveTextContent("Scan");
     expect(order[order.length - 1]).toHaveTextContent("Scan");
@@ -404,7 +404,7 @@ describe("Symbol named-pattern readout", () => {
 
     renderSymbol();
     const order = tabs();
-    expect(order.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Trade", "Scan"]);
+    expect(order.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Scan"]);
     const scan = openScan();
     const young = await scan.findByRole("button", { name: /8 sessions/ });
     const old = scan.getByRole("button", { name: /11 sessions/ });

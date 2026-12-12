@@ -140,13 +140,13 @@ describe("Scans named patterns", () => {
     expect(named.queryByRole("heading", { name: "Matches" })).not.toBeInTheDocument();
     expect(named.getByRole("region", { name: "Named pattern summary" }).compareDocumentPosition(named.getByRole("button", { name: "Scan" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(named.getByRole("button", { name: "Scan" }).compareDocumentPosition(named.getByRole("table", { name: "Named matches" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute("data-background", "#0e1116");
+    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute("data-background", "#f9f9f9");
     expect(summary.getByTestId("named-summary-chart")).toHaveAttribute("data-legend", JSON.stringify(["Forming", "Confirmed"]));
     expect(summary.getByTestId("named-summary-chart")).toHaveAttribute(
       "data-series",
       JSON.stringify([
-        { name: "Forming", data: [1], color: "#6ea8fe" },
-        { name: "Confirmed", data: [0], color: "#3dd68c" },
+        { name: "Forming", data: [1], color: "#5b3fd4" },
+        { name: "Confirmed", data: [0], color: "#004e2d" },
       ]),
     );
     expect(summary.getByRole("columnheader", { name: "Pattern" })).toBeInTheDocument();
@@ -418,8 +418,8 @@ describe("Scans named patterns", () => {
     );
     expect(before).toBe(
       JSON.stringify([
-        { name: "Forming", data: [1, 0], color: "#6ea8fe" },
-        { name: "Confirmed", data: [0, 1], color: "#3dd68c" },
+        { name: "Forming", data: [1, 0], color: "#5b3fd4" },
+        { name: "Confirmed", data: [0, 1], color: "#004e2d" },
       ]),
     );
     expect(matches.getByRole("link", { name: "VHM" })).toBeInTheDocument();
@@ -543,8 +543,8 @@ describe("Scans named patterns", () => {
     const before = chartSeries();
     expect(before).toBe(
       JSON.stringify([
-        { name: "Forming", data: [2, 0], color: "#6ea8fe" },
-        { name: "Confirmed", data: [0, 2], color: "#3dd68c" },
+        { name: "Forming", data: [2, 0], color: "#5b3fd4" },
+        { name: "Confirmed", data: [0, 2], color: "#004e2d" },
       ]),
     );
     expect(chartCalls().some((url) => url.includes("right_edge="))).toBe(false);
@@ -570,8 +570,8 @@ describe("Scans named patterns", () => {
     await waitFor(() =>
       expect(chartSeries()).toBe(
         JSON.stringify([
-          { name: "Forming", data: [1, 0], color: "#6ea8fe" },
-          { name: "Confirmed", data: [0, 1], color: "#3dd68c" },
+          { name: "Forming", data: [1, 0], color: "#5b3fd4" },
+          { name: "Confirmed", data: [0, 1], color: "#004e2d" },
         ]),
       ),
     );
@@ -587,8 +587,8 @@ describe("Scans named patterns", () => {
     await waitFor(() =>
       expect(chartSeries()).toBe(
         JSON.stringify([
-          { name: "Forming", data: [1, 0], color: "#6ea8fe" },
-          { name: "Confirmed", data: [0, 2], color: "#3dd68c" },
+          { name: "Forming", data: [1, 0], color: "#5b3fd4" },
+          { name: "Confirmed", data: [0, 2], color: "#004e2d" },
         ]),
       ),
     );

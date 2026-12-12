@@ -66,8 +66,8 @@ describe("Symbol side panel", () => {
     expect(screen.getByText("Revenue").closest(".rail")).not.toBeNull();
     expect(screen.getByTestId("daily-chart").closest(".chart-frame")).not.toBeNull();
 
-    const tabs = screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Trade", "Scan"].includes(button.textContent ?? ""));
-    expect(tabs.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Trade", "Scan"]);
+    const tabs = screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Scan"].includes(button.textContent ?? ""));
+    expect(tabs.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Scan"]);
     expect(tabs[0]).toHaveTextContent("Company");
     expect(tabs[0]).not.toHaveTextContent("Scan");
     expect(tabs[tabs.length - 1]).toHaveTextContent("Scan");
@@ -92,7 +92,7 @@ describe("Symbol side panel", () => {
     expect(document.querySelector(".symbol-page > .scan-bar")).toBeNull();
   });
 
-  it("fills a paper buy for this ticker from the Trade tab", async () => {
+  it("fills a paper buy for this ticker from the trade area under the chart", async () => {
     const emptyBook = {
       starting_cash: 1_000_000_000,
       cash: 1_000_000_000,
@@ -139,13 +139,15 @@ describe("Symbol side panel", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderSymbol();
     await screen.findByText("Công ty Cổ phần Tập đoàn Đầu tư Thăng Long");
-    expect(fetchMock.mock.calls.every((call) => !String(call[0]).includes("/api/paper"))).toBe(true);
-    fireEvent.click(screen.getByRole("button", { name: "Trade" }));
     expect(await screen.findByText("1.000.000.000")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Trade" })).not.toBeInTheDocument();
+    const dock = document.querySelector(".symbol-trade-dock");
+    expect(dock?.closest(".rail")).toBeNull();
+    expect(dock?.closest(".symbol-main")).not.toBeNull();
     expect(screen.queryByLabelText("Ticker")).not.toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Fill" }));
-    expect(await screen.findByText("100")).toBeInTheDocument();
+    expect(await screen.findAllByText("100")).toHaveLength(2);
     const order = fetchMock.mock.calls.find((call) => String(call[0]).includes("/api/paper/orders"));
     expect(order?.[1]?.method).toBe("POST");
     expect(JSON.parse(String(order?.[1]?.body))).toEqual({ side: "buy", ticker: "TIG", quantity: 100 });

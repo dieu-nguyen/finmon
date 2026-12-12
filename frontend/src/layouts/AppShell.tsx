@@ -37,7 +37,10 @@ export function AppShell() {
       <MarketStrip />
       <div className="app-body">
         <nav className="nav">
-          <div className="nav-kicker">Terminal</div>
+          <div className="nav-brand">
+            <div className="nav-kicker">Terminal</div>
+            <div className="nav-sub">Vietnam Market</div>
+          </div>
           {NAV.map((item) => (
             <NavLink
               key={item.to}

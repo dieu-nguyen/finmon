@@ -4,7 +4,7 @@ type Variant = "primary" | "ghost" | "danger";
 
 export function Button({ variant = "primary", children, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant }) {
   const styles: Record<Variant, CSSProperties> = {
-    primary: { background: "var(--accent)", color: "var(--bg)", border: "1px solid var(--accent)", fontWeight: 600 },
+    primary: { background: "var(--accent)", color: "var(--on-accent)", border: "1px solid var(--accent)", fontWeight: 600 },
     ghost: { background: "transparent", color: "var(--text)", border: "1px solid var(--border)" },
     danger: { background: "transparent", color: "var(--down)", border: "1px solid var(--down)" },
   };
@@ -43,8 +43,8 @@ export function IconButton({ label, children, active, ...rest }: ButtonHTMLAttri
         padding: 0,
         border: "1px solid var(--border)",
         borderRadius: "var(--radius)",
-        background: active ? "var(--accent)" : "transparent",
-        color: active ? "var(--bg)" : "var(--text)",
+        background: active ? "var(--accent-muted)" : "transparent",
+        color: active ? "var(--accent-ink)" : "var(--text-muted)",
         cursor: "pointer",
         ...rest.style,
       }}
@@ -111,8 +111,8 @@ export function Tabs({ tabs, value, onChange, stretch }: { tabs: string[]; value
             flex: stretch ? 1 : undefined,
             background: "none",
             border: "none",
-            borderBottom: value === t ? "2px solid var(--accent)" : "2px solid transparent",
-            color: value === t ? "var(--accent)" : "var(--text-muted)",
+            borderBottom: value === t ? "2px solid var(--accent-ink)" : "2px solid transparent",
+            color: value === t ? "var(--accent-ink)" : "var(--text-muted)",
             fontWeight: value === t ? 600 : 400,
             fontSize: stretch ? 12 : undefined,
             padding: stretch ? "0 2px" : undefined,
