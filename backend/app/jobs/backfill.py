@@ -13,6 +13,9 @@ from sqlalchemy.orm import Session
 from app.clients.dnse import DnseClient, OhlcvBar
 from app.config import Settings, get_settings
 from app.db import SessionLocal
+from app.log import get_logger, report
+
+log = get_logger("finmon.backfill")
 from app.jobs.ingest import upsert_instrument
 from app.jobs.rate_limit import BackfillInterrupted, RateLimiter
 from app.models import BarSync, DailyBar, Symbol
@@ -79,7 +82,8 @@ def _lock(db: Session) -> bool:
     try:
         got = conn.execute(text("SELECT GET_LOCK(:name, 0)"), {"name": LOCK_NAME}).scalar()
         conn.commit()
-    except Exception:
+    except Exception as exc:
+        report(log, "backfill lock failed error=%s: %s", type(exc).__name__, exc)
         conn.close()
         raise
     if int(got or 0) != 1:
@@ -262,10 +266,10 @@ def run_once(
 ) -> int:
     stop_fn = stop_fn or (lambda: False)
     if not settings.dnse_api_key or not settings.dnse_api_secret:
-        print("DNSE keys missing")
+        log.error("DNSE keys missing")
         return EXIT_FATAL
     if not _lock(db):
-        print("a backfill is already running")
+        log.error("a backfill is already running")
         return EXIT_LOCK
     current = ""
     try:
@@ -278,7 +282,7 @@ def run_once(
             instruments = client.list_instruments()
         except httpx.HTTPStatusError as exc:
             if exc.response.status_code in (401, 403):
-                print("DNSE rejected the API key")
+                log.error("DNSE rejected the API key")
                 return EXIT_FATAL
             raise
         stored_types = {"stock", "etf", "index", "warrant", "bond", "futures"}
@@ -292,7 +296,7 @@ def run_once(
         if ticker:
             wanted = [i for i in ohlc_names if i.ticker == ticker.upper()]
             if not wanted:
-                print(f"{ticker.upper()} is not in the DNSE instrument list")
+                log.error("%s is not in the DNSE instrument list", ticker.upper())
                 return EXIT_FATAL
         for inst in catalog:
             upsert_instrument(db, inst)
@@ -315,24 +319,24 @@ def run_once(
         for row in work:
             current = row.ticker
             if stop_fn():
-                print(f"stopped at {current}")
+                log.info("backfill stopped at %s", current)
                 return EXIT_INTERRUPT
             if _skip_without_ohlc(db.get(Symbol, row.ticker)):
                 row.status = "skipped"
                 row.last_error = ""
                 row.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
                 db.commit()
+                log.info("backfill ticker=%s outcome=skipped reason=no ohlc", row.ticker)
                 continue
             try:
                 _sync_one(db, client, row, target, stop_fn=stop_fn)
-                print(row.ticker)
             except BackfillInterrupted:
-                print(f"stopped at {current}")
+                log.info("backfill stopped at %s", current)
                 return EXIT_INTERRUPT
             except httpx.HTTPStatusError as exc:
                 status = exc.response.status_code
                 if status in (401, 403):
-                    print("DNSE rejected the API key")
+                    log.error("DNSE rejected the API key")
                     return EXIT_FATAL
                 fresh = db.get(BarSync, row.ticker)
                 if fresh is not None:
@@ -343,9 +347,10 @@ def run_once(
                     fresh.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
                     db.commit()
                 if fresh is not None and fresh.status == "skipped":
-                    print(f"{row.ticker} skipped")
+                    log.info("backfill ticker=%s outcome=skipped reason=%s", row.ticker, fresh.last_error)
                 else:
-                    print(f"{row.ticker} error")
+                    reason = fresh.last_error if fresh is not None else str(exc)
+                    log.warning("backfill ticker=%s outcome=error reason=%s", row.ticker, reason)
             except httpx.HTTPError as exc:
                 fresh = db.get(BarSync, row.ticker)
                 if fresh is not None:
@@ -353,7 +358,8 @@ def run_once(
                     fresh.last_error = str(exc)[:500]
                     fresh.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
                     db.commit()
-                print(f"{row.ticker} error")
+                reason = fresh.last_error if fresh is not None else str(exc)
+                log.warning("backfill ticker=%s outcome=error reason=%s", row.ticker, reason)
             except Exception as exc:
                 db.rollback()
                 fresh = db.get(BarSync, current)
@@ -362,7 +368,8 @@ def run_once(
                     fresh.last_error = str(exc)[:500]
                     fresh.updated_at = datetime.now(timezone.utc).replace(tzinfo=None)
                     db.commit()
-                print(f"{current} error")
+                reason = fresh.last_error if fresh is not None else str(exc)
+                log.warning("backfill ticker=%s outcome=error reason=%s", current, reason)
 
         tracked = rows if only is None else [row for row in rows if row.ticker == only]
         db.expire_all()
@@ -372,14 +379,14 @@ def run_once(
         partial = sum(1 for row in tracked if row.status == "partial")
         errors = sum(1 for row in tracked if row.status == "error")
         skipped = sum(1 for row in tracked if row.status == "skipped")
-        print(f"completed={completed} partial={partial} error={errors} skipped={skipped}")
+        log.info("backfill finished completed=%s partial=%s error=%s skipped=%s", completed, partial, errors, skipped)
         return EXIT_OK
     except BackfillInterrupted:
-        print(f"stopped at {current}" if current else "stopped")
+        log.info("backfill stopped at %s", current or "-")
         return EXIT_INTERRUPT
     except Exception as exc:
         db.rollback()
-        print(str(exc))
+        log.exception("backfill failed error=%s", exc)
         return EXIT_FATAL
     finally:
         _unlock(db)
@@ -408,7 +415,7 @@ def run_follow(
         if code in (EXIT_FATAL, EXIT_INTERRUPT):
             return code
         nxt = next_weekday_1630(now_fn())
-        print(f"next backfill at {nxt.isoformat()}")
+        log.info("next backfill at %s", nxt.isoformat())
         while now_fn() < nxt:
             if stop_fn():
                 return EXIT_INTERRUPT
@@ -424,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     settings = get_settings()
     if not settings.dnse_api_key or not settings.dnse_api_secret:
-        print("DNSE keys missing")
+        log.error("DNSE keys missing")
         return EXIT_FATAL
     stopped = {"value": False}
 
@@ -433,7 +440,7 @@ def main(argv: list[str] | None = None) -> int:
 
     def _handle(_signum, _frame) -> None:
         stopped["value"] = True
-        print("stopping after the current chunk")
+        log.info("stopping after the current chunk")
 
     signal.signal(signal.SIGINT, _handle)
     signal.signal(signal.SIGTERM, _handle)

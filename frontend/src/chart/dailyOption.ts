@@ -127,7 +127,6 @@ function categoryAxis(dates: string[], gridIndex: number, colors: ChartColors, s
   };
 }
 
-const CHANNEL_PATTERNS = new Set(["ascending_channel", "descending_channel"]);
 const CHANNEL_FORWARD_SESSIONS = 10;
 /** Empty categories kept in view to the right of the last real bar. */
 export const FUTURE_RIGHT_OFFSET = 20;
@@ -176,19 +175,39 @@ function appendSessions(dates: string[], count: number): string[] {
   return out;
 }
 
+/** First plotted candle on or after `date`. A date after the last bar stays put. A date before the window is dropped. */
+function placeDate(date: string, bars: string[]): string | null {
+  if (!date) return null;
+  if (bars.length === 0) return date;
+  const first = bars[0];
+  const last = bars[bars.length - 1];
+  if (date > last) return date;
+  if (date < first) return null;
+  if (bars.includes(date)) return date;
+  for (const bar of bars) {
+    if (bar >= date) return bar;
+  }
+  return null;
+}
+
+function placePoint(point: Point, bars: string[]): Point | null {
+  const date = placeDate(point.date, bars);
+  if (!date || !Number.isFinite(point.price)) return null;
+  return { date, price: point.price };
+}
+
 /**
- * Both channel rails, continued at their own slope to the last bar and
+ * Both rails, continued at their own slope to the last bar and
  * `CHANNEL_FORWARD_SESSIONS` slots past it. `axis` already includes the empty
- * future categories, so the rail ends inside that space. Returns null unless
- * the pattern is a channel and at least one stored rail lands on the axis.
+ * future categories, so the rail ends inside that space. A neckline of four
+ * or more points is two rails. Returns null unless at least one rail lands on the axis.
  */
 function projectChannel(
-  pattern: string | undefined,
   dates: string[],
   neck: Point[],
   axis: string[],
 ): { segments: [Point, Point][] } | null {
-  if (!pattern || !CHANNEL_PATTERNS.has(pattern) || dates.length === 0 || neck.length < 2 || axis.length === 0) return null;
+  if (dates.length === 0 || neck.length < 4 || axis.length === 0) return null;
   const index = new Map(axis.map((date, i) => [date, i]));
   const endIndex = Math.min(axis.length - 1, dates.length - 1 + CHANNEL_FORWARD_SESSIONS);
   const endDate = axis[endIndex];
@@ -356,29 +375,54 @@ export function buildDailyOption(input: {
       markLineData.push(priceSegment({ date: start.date, price }, { date: end.date, price }, colors.accent, String(level)));
     }
   }
-  const neck = input.patternMark?.neckline ?? [];
+  const rawPoints = input.patternMark?.points ?? [];
+  const rawNeck = input.patternMark?.neckline ?? [];
+  const placedPoints = rawPoints.map((point) => placePoint(point, dates));
+  const placedNeck = rawNeck.map((point) => placePoint(point, dates));
+  const railNeck: Point[] = [];
+  for (let i = 0; i + 1 < placedNeck.length; i += 2) {
+    const from = placedNeck[i];
+    const to = placedNeck[i + 1];
+    if (from && to) railNeck.push(from, to);
+  }
   const { axis: generatedAxis, endValue } = futureAxis(dates);
-  const channel = projectChannel(input.patternMark?.pattern, dates, neck, generatedAxis);
+  const channel = projectChannel(dates, railNeck, generatedAxis);
   const railSegments = channel?.segments ?? [];
-  const plotDates = mergeFutureAnchors(generatedAxis, dates.length, futureAnchorDates(drawings, input.patternMark));
+  const placedMark: PatternMark = {
+    pattern: input.patternMark?.pattern,
+    points: placedPoints.filter((point): point is Point => point != null).map((point) => {
+      const role = rawPoints.find((item) => item.date === point.date && item.price === point.price)?.role;
+      return { ...point, role };
+    }),
+    neckline: railNeck,
+  };
+  const plotDates = mergeFutureAnchors(generatedAxis, dates.length, futureAnchorDates(drawings, placedMark));
+  for (let i = 0; i + 1 < placedPoints.length; i += 1) {
+    const from = placedPoints[i];
+    const to = placedPoints[i + 1];
+    if (!from || !to || (from.date === to.date && from.price === to.price)) continue;
+    markLineData.push(priceSegment(from, to, colors.warn));
+  }
   if (channel) {
     for (const [from, to] of railSegments) {
       markLineData.push(priceSegment(from, to, colors.warn, undefined, "dashed"));
     }
   } else {
-    for (let i = 0; i + 1 < neck.length; i += 2) {
-      markLineData.push(priceSegment(neck[i], neck[i + 1], colors.warn, undefined, "dashed"));
+    for (let i = 0; i + 1 < railNeck.length; i += 2) {
+      markLineData.push(priceSegment(railNeck[i], railNeck[i + 1], colors.warn, undefined, "dashed"));
     }
   }
-  for (const point of input.patternMark?.points ?? []) {
+  rawPoints.forEach((point, index) => {
+    const placed = placedPoints[index];
+    if (!placed) return;
     markPoint.push({
-      coord: [point.date, point.price],
+      coord: [placed.date, placed.price],
       value: point.role || "swing",
       symbol: "circle",
       symbolSize: 9,
       itemStyle: { color: colors.warn },
     });
-  }
+  });
 
   const priceAxis: DailyAxis = {
     scale: true,

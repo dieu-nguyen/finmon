@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.chart_bars import INTERVALS, aggregate_candles, chart_window
 from app.db import get_db
-from app.models import DailyBar, QuoteSnapshot, Symbol, WatchlistItem
+from app.models import CompanyCache, DailyBar, QuoteSnapshot, Symbol, WatchlistItem
 from app.schemas import BarOut, SymbolPage, SymbolRow
 
 router = APIRouter(prefix="/api")
@@ -82,8 +82,47 @@ def _latest_two_bars(db: Session, tickers: list[str]) -> dict[str, list[DailyBar
     return grouped
 
 
-def _symbol_row(row: Symbol, pinned: bool, snap: QuoteSnapshot | None, bars: list[DailyBar]) -> SymbolRow:
+def _industry_and_cap(payload: object) -> tuple[str | None, float | None]:
+    if not isinstance(payload, dict):
+        return None, None
+    profile = payload.get("profile")
+    row = profile if isinstance(profile, dict) else None
+    if row is None and isinstance(profile, list):
+        row = next((item for item in profile if isinstance(item, dict)), None)
+    if not isinstance(row, dict):
+        return None, None
+    sector = row.get("sector")
+    industry = sector.strip() if isinstance(sector, str) and sector.strip() else None
+    raw = row.get("market_cap")
+    market_cap: float | None = None
+    if isinstance(raw, bool):
+        market_cap = None
+    elif isinstance(raw, (int, float)):
+        market_cap = float(raw)
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            market_cap = float(raw)
+        except ValueError:
+            market_cap = None
+    return industry, market_cap
+
+
+def _company_facts(db: Session, tickers: list[str]) -> dict[str, tuple[str | None, float | None]]:
+    if not tickers:
+        return {}
+    rows = db.scalars(select(CompanyCache).where(CompanyCache.ticker.in_(tickers)))
+    return {row.ticker: _industry_and_cap(row.payload) for row in rows}
+
+
+def _symbol_row(
+    row: Symbol,
+    pinned: bool,
+    snap: QuoteSnapshot | None,
+    bars: list[DailyBar],
+    company: tuple[str | None, float | None] = (None, None),
+) -> SymbolRow:
     last, prev, volume = _prices(snap, bars)
+    industry, market_cap = company
     return SymbolRow(
         ticker=row.ticker,
         name=row.name,
@@ -93,6 +132,8 @@ def _symbol_row(row: Symbol, pinned: bool, snap: QuoteSnapshot | None, bars: lis
         last=last,
         change=_change(last, prev),
         volume=volume,
+        industry=industry,
+        market_cap=market_cap,
         watchlist=pinned,
     )
 
@@ -140,10 +181,18 @@ def list_symbols(
     if clauses:
         stmt = stmt.where(*clauses)
         count_stmt = count_stmt.where(*clauses)
+    latest_volume = (
+        select(DailyBar.volume)
+        .where(DailyBar.ticker == Symbol.ticker)
+        .order_by(DailyBar.date.desc())
+        .limit(1)
+        .scalar_subquery()
+    )
+    pinned_first = case((WatchlistItem.ticker.is_not(None), 0), else_=1)
     if rank is not None:
-        stmt = stmt.order_by(rank, Symbol.ticker)
+        stmt = stmt.order_by(rank, pinned_first, latest_volume.desc(), Symbol.ticker)
     else:
-        stmt = stmt.order_by(Symbol.ticker)
+        stmt = stmt.order_by(pinned_first, latest_volume.desc(), Symbol.ticker)
 
     total = int(db.scalar(count_stmt) or 0)
     page = db.execute(stmt.limit(limit).offset(offset)).all()
@@ -156,8 +205,15 @@ def list_symbols(
             for snap in db.scalars(select(QuoteSnapshot).where(QuoteSnapshot.ticker.in_(tickers)))
         }
         bars_by = _latest_two_bars(db, tickers)
+    companies = _company_facts(db, tickers)
     items = [
-        _symbol_row(row, pinned is not None, snaps.get(row.ticker), bars_by.get(row.ticker, []))
+        _symbol_row(
+            row,
+            pinned is not None,
+            snaps.get(row.ticker),
+            bars_by.get(row.ticker, []),
+            companies.get(row.ticker, (None, None)),
+        )
         for row, pinned in page
     ]
     return SymbolPage(items=items, total=total, limit=limit, offset=offset)
@@ -171,6 +227,7 @@ def get_symbol(ticker: str, db: Session = Depends(get_db)) -> SymbolRow:
         raise HTTPException(404, "unknown ticker")
     pinned = db.get(WatchlistItem, ticker) is not None
     last, prev, volume = _last_and_prev(db, ticker)
+    industry, market_cap = _company_facts(db, [ticker]).get(ticker, (None, None))
     return SymbolRow(
         ticker=row.ticker,
         name=row.name,
@@ -180,6 +237,8 @@ def get_symbol(ticker: str, db: Session = Depends(get_db)) -> SymbolRow:
         last=last,
         change=_change(last, prev),
         volume=volume,
+        industry=industry,
+        market_cap=market_cap,
         watchlist=pinned,
     )
 

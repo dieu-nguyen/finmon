@@ -20,15 +20,15 @@ describe("summarizeNamedHits", () => {
     expect(summarizeNamedHits([])).toEqual([]);
   });
 
-  it("orders by run id, then score, then ticker", () => {
+  it("orders pinned names first, then trading volume descending", () => {
     expect(
       orderNamedHits([
-        { ticker: "AAA", score: 1, pattern: "double_top", run_id: 2 },
-        { ticker: "MMM", score: 0.8, pattern: "double_bottom", run_id: 10 },
-        { ticker: "T01", score: 0.9, pattern: "double_bottom", run_id: 10 },
-        { ticker: "T00", score: 0.9, pattern: "double_bottom", run_id: 10 },
+        { ticker: "AAA", score: 1, pattern: "double_top", volume: 5, watchlist: false },
+        { ticker: "MMM", score: 0.8, pattern: "double_bottom", volume: 50, watchlist: false },
+        { ticker: "PIN", score: 0.1, pattern: "double_bottom", volume: 1, watchlist: true },
+        { ticker: "T00", score: 0.9, pattern: "double_bottom", volume: 40, watchlist: false },
       ]).map((hit) => hit.ticker),
-    ).toEqual(["T00", "T01", "MMM", "AAA"]);
+    ).toEqual(["PIN", "MMM", "T00", "AAA"]);
   });
 
   it("keeps every hit when the match filter is empty", () => {

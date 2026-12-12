@@ -27,6 +27,8 @@ export type SymbolRow = {
   last: number | null;
   change: number | null;
   volume: number | null;
+  industry?: string | null;
+  market_cap?: number | null;
   watchlist: boolean;
 };
 
@@ -117,6 +119,12 @@ export type Pattern = {
   spec: { reference?: string; min_score?: number; top_k?: number; pattern?: string };
 };
 
+export type ScanFault = {
+  ticker: string;
+  pattern: string;
+  error: string;
+};
+
 export type ScanHit = {
   ticker: string;
   name: string;
@@ -128,6 +136,13 @@ export type ScanHit = {
   pattern?: string | null;
   run_id?: number | null;
   scanned_at?: string | null;
+  sessions_behind?: number | null;
+  last?: number | null;
+  change?: number | null;
+  volume?: number | null;
+  industry?: string | null;
+  market_cap?: number | null;
+  watchlist?: boolean;
 };
 
 export type PatternHits = {
@@ -174,6 +189,7 @@ export type NamedCheck = {
   as_of: string | null;
   patterns: string[];
   matches: NamedMatch[];
+  errors?: ScanFault[];
 };
 
 export type PatternCatalogItem = { id: string; label: string };
@@ -219,6 +235,8 @@ export type NamedScan = {
   hits: ScanHit[];
   run_id?: number | null;
   status?: string | null;
+  error?: string | null;
+  errors?: ScanFault[];
 };
 
 export const api = {

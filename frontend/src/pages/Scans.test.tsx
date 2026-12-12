@@ -476,6 +476,7 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 8,
+        sessions_behind: 15,
       },
       {
         ticker: "LATE",
@@ -486,6 +487,7 @@ describe("Scans named patterns", () => {
         state: "confirmed",
         pattern: "double_top",
         run_id: 6,
+        sessions_behind: 15,
       },
     ];
     const calls: string[] = [];
@@ -497,13 +499,11 @@ describe("Scans named patterns", () => {
         if (url.endsWith("/api/pattern-catalog")) return json(catalog);
         if (namedScanPath(url)) {
           const params = new URLSearchParams(url.split("?")[1] ?? "");
-          if (!params.has("right_edge")) {
-            return json({ as_of: "2026-09-28", patterns: ["double_bottom", "double_top"], scope: "all", tickers: [], hits: summaryHits });
-          }
           const edge = params.get("right_edge");
           const state = params.get("state") ?? "all";
-          let hits = summaryHits.filter((hit) => hit.ticker !== "OLD" && hit.ticker !== "LATE");
-          if (edge === "20") hits = summaryHits.filter((hit) => hit.ticker !== "OLD");
+          let hits = summaryHits;
+          if (edge === "10") hits = hits.filter((hit) => hit.ticker !== "OLD" && hit.ticker !== "LATE");
+          if (edge === "20") hits = hits.filter((hit) => hit.ticker !== "OLD");
           if (state === "confirmed") hits = hits.filter((hit) => hit.state === "confirmed");
           return json({ as_of: "2026-09-28", patterns: ["double_bottom", "double_top"], scope: "all", tickers: [], hits });
         }
@@ -523,10 +523,11 @@ describe("Scans named patterns", () => {
     const chartSeries = () => summary.getByTestId("named-summary-chart").getAttribute("data-series");
     expect(await matches.findByRole("link", { name: "VHM" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toBeInTheDocument();
-    expect(matches.queryByRole("link", { name: "OLD" })).not.toBeInTheDocument();
-    expect(matches.queryByRole("link", { name: "LATE" })).not.toBeInTheDocument();
+    expect(matches.getByRole("link", { name: "OLD" })).toBeInTheDocument();
+    expect(matches.getByRole("link", { name: "LATE" })).toBeInTheDocument();
+    expect(matches.getAllByText("Past 10")).toHaveLength(2);
     expect(matches.getByRole("combobox", { name: "State" })).toHaveValue("all");
-    expect(matches.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(10);
+    expect(matches.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(null);
     expect(summary.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
     expect(summary.queryByRole("spinbutton", { name: "Right edge" })).not.toBeInTheDocument();
     const lookalike = within(screen.getByRole("region", { name: (value) => value === "Look-alike" }));
@@ -536,12 +537,11 @@ describe("Scans named patterns", () => {
     const before = chartSeries();
     expect(before).toBe(
       JSON.stringify([
-        { name: "Forming", data: [1, 0], color: "#6ea8fe" },
-        { name: "Confirmed", data: [0, 1], color: "#3dd68c" },
+        { name: "Forming", data: [2, 0], color: "#6ea8fe" },
+        { name: "Confirmed", data: [0, 2], color: "#3dd68c" },
       ]),
     );
-    expect(chartCalls().some((url) => url.includes("right_edge=10"))).toBe(true);
-    const chartCallsBeforeState = chartCalls().length;
+    expect(chartCalls().some((url) => url.includes("right_edge="))).toBe(false);
 
     fireEvent.change(matches.getByRole("combobox", { name: "State" }), { target: { value: "confirmed" } });
     expect(matches.getByRole("link", { name: "VHM" })).toBeInTheDocument();
@@ -549,21 +549,28 @@ describe("Scans named patterns", () => {
 
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
     expect(await matches.findByRole("link", { name: "VNM" })).toBeInTheDocument();
+    expect(matches.getByRole("link", { name: "LATE" })).toBeInTheDocument();
     expect(matches.queryByRole("link", { name: "VHM" })).not.toBeInTheDocument();
     expect(matches.queryByRole("link", { name: "OLD" })).not.toBeInTheDocument();
+    expect(calls.some((url) => url.includes("state=confirmed") && !url.includes("right_edge="))).toBe(true);
+    expect(chartCalls()).toHaveLength(0);
+    expect(chartSeries()).toBe(before);
+
+    fireEvent.change(matches.getByRole("spinbutton", { name: "Right edge" }), { target: { value: "10" } });
+    fireEvent.click(matches.getByRole("button", { name: "Search" }));
+    expect(await matches.findByRole("link", { name: "VNM" })).toBeInTheDocument();
     expect(matches.queryByRole("link", { name: "LATE" })).not.toBeInTheDocument();
     expect(calls.some((url) => url.includes("state=confirmed") && url.includes("right_edge=10"))).toBe(true);
-    expect(chartCalls()).toHaveLength(chartCallsBeforeState);
-    expect(chartSeries()).toBe(before);
-    expect(within(summary.getByRole("row", { name: /Double bottom/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      "Double bottom",
-      "1",
-      "0",
-      "1",
-    ]);
+    await waitFor(() =>
+      expect(chartSeries()).toBe(
+        JSON.stringify([
+          { name: "Forming", data: [1, 0], color: "#6ea8fe" },
+          { name: "Confirmed", data: [0, 1], color: "#3dd68c" },
+        ]),
+      ),
+    );
 
     fireEvent.change(matches.getByRole("spinbutton", { name: "Right edge" }), { target: { value: "20" } });
-    expect(chartSeries()).toBe(before);
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
     expect(await matches.findByRole("link", { name: "LATE" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toBeInTheDocument();
@@ -587,7 +594,7 @@ describe("Scans named patterns", () => {
     ]);
   });
 
-  it("pages every current match at 20, newest run first", async () => {
+  it("pages every current match at 20, pinned names then volume", async () => {
     const hits = [
       {
         ticker: "AAA",
@@ -598,6 +605,8 @@ describe("Scans named patterns", () => {
         state: "confirmed",
         pattern: "double_top",
         run_id: 2,
+        volume: 1,
+        watchlist: true,
       },
       {
         ticker: "MMM",
@@ -608,6 +617,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
+        volume: 100,
+        watchlist: false,
       },
     ];
     for (let i = 18; i >= 0; i -= 1) {
@@ -620,6 +631,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
+        volume: 50 - i,
+        watchlist: false,
       });
     }
     vi.stubGlobal(
@@ -645,19 +658,17 @@ describe("Scans named patterns", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) => within(row).getAllByRole("link")[0]?.textContent);
-    expect(tickers()).toEqual([...Array.from({ length: 19 }, (_, i) => `T${String(i).padStart(2, "0")}`), "MMM"]);
-    expect(within(matches.getByRole("row", { name: /T00/ })).getByText("10")).toBeInTheDocument();
-    expect(matches.queryByRole("link", { name: "AAA" })).not.toBeInTheDocument();
+    expect(tickers()).toEqual(["AAA", "MMM", ...Array.from({ length: 18 }, (_, i) => `T${String(i).padStart(2, "0")}`)]);
+    expect(within(matches.getByRole("row", { name: /AAA/ })).getByText("2")).toBeInTheDocument();
+    expect(matches.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA?pattern=double_top");
     expect(matches.getByRole("button", { name: "Next" })).toBeEnabled();
 
     fireEvent.click(matches.getByRole("button", { name: "Next" }));
-    expect(tickers()).toEqual(["AAA"]);
-    expect(within(matches.getByRole("row", { name: /AAA/ })).getByText("2")).toBeInTheDocument();
-    expect(matches.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA?pattern=double_top");
+    expect(tickers()).toEqual(["T18"]);
 
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
-    expect(tickers()[0]).toBe("T00");
-    expect(matches.queryByRole("link", { name: "AAA" })).not.toBeInTheDocument();
+    expect(tickers()[0]).toBe("AAA");
+    expect(matches.queryByRole("link", { name: "T18" })).not.toBeInTheDocument();
   });
 
   it("charts the full look-alike list and pages the hits at 20", async () => {

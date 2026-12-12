@@ -7,6 +7,9 @@ from sqlalchemy.orm import Session
 from app.alerts import AlertRule, LastPrice, evaluate_rules
 from app.clients.telegram import TelegramSender
 from app.config import Settings
+from app.log import get_logger, report
+
+log = get_logger("finmon.alerts")
 from app.models import AlertDelivery, DailyBar, PriceAlert, QuoteSnapshot, Symbol
 
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
@@ -65,5 +68,9 @@ def evaluate_alerts(db: Session, settings: Settings, sender: TelegramSender | No
                 payload="ok",
             )
         )
-    db.commit()
+    try:
+        db.commit()
+    except Exception as exc:
+        report(log, "alert save failed error=%s: %s", type(exc).__name__, exc)
+        db.rollback()
     return len(fired)

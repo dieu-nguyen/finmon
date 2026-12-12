@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
-import { api, type Bar, type NamedCheck, type NamedMatch, type SymbolRow } from "../api";
+import { api, type Bar, type NamedCheck, type NamedMatch, type ScanFault, type SymbolRow } from "../api";
 import { displayBoard } from "./Market";
 import { Banner, Button, ChangeCell, EmptyState, Input, PriceCell, Select, Spinner, Tabs, Toast } from "../design-system";
+import { PinIcon } from "../design-system/icons";
 import { CompanyPanel } from "./CompanyPanel";
 import { DailyChart } from "../chart/DailyChart";
 import type { Drawing, DrawingTool } from "../chart/drawings";
@@ -41,12 +42,33 @@ function SessionAge({ count }: { count: number | null | undefined }) {
   );
 }
 
-function asCheck(body: unknown): Pick<NamedCheck, "as_of" | "patterns" | "matches"> {
-  const row = body && typeof body === "object" ? (body as { as_of?: unknown; patterns?: unknown; matches?: unknown }) : {};
+function asFaults(raw: unknown): ScanFault[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Partial<ScanFault>;
+    if (typeof row.ticker !== "string" || typeof row.pattern !== "string" || typeof row.error !== "string") return [];
+    return [{ ticker: row.ticker, pattern: row.pattern, error: row.error }];
+  });
+}
+
+function faultText(errors: ScanFault[]): string {
+  const preview = errors
+    .slice(0, 3)
+    .map((item) => `${item.ticker} ${patternLabel(item.pattern, patternMenuOptions())}: ${item.error}`)
+    .join("; ");
+  const more = errors.length > 3 ? ` (+${errors.length - 3} more)` : "";
+  const noun = errors.length === 1 ? "name" : "names";
+  return `Skipped ${errors.length} ${noun}: ${preview}${more}`;
+}
+
+function asCheck(body: unknown): Pick<NamedCheck, "as_of" | "patterns" | "matches" | "errors"> {
+  const row = body && typeof body === "object" ? (body as { as_of?: unknown; patterns?: unknown; matches?: unknown; errors?: unknown }) : {};
   return {
     as_of: typeof row.as_of === "string" ? row.as_of : null,
     patterns: Array.isArray(row.patterns) ? row.patterns.filter((item): item is string => typeof item === "string") : [],
     matches: Array.isArray(row.matches) ? (row.matches as NamedMatch[]) : [],
+    errors: asFaults(row.errors),
   };
 }
 
@@ -119,6 +141,7 @@ export function SymbolPage() {
   const [namedAsOf, setNamedAsOf] = useState<string | null>(null);
   const [namedReady, setNamedReady] = useState(false);
   const [scanning, setScanning] = useState(false);
+  const [scanWarn, setScanWarn] = useState<string | null>(null);
   const [savedHit, setSavedHit] = useState<SavedHit | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
   const [followDeepLink, setFollowDeepLink] = useState(true);
@@ -240,6 +263,7 @@ export function SymbolPage() {
     setNamedAsOf(null);
     setNamedReady(false);
     setScanning(false);
+    setScanWarn(null);
     setFollowDeepLink(true);
     const ctrl = new AbortController();
     api
@@ -250,6 +274,7 @@ export function SymbolPage() {
         setMatches(check.matches);
         setSelectedPatterns(check.patterns);
         setNamedAsOf(check.as_of);
+        setScanWarn(check.errors && check.errors.length > 0 ? faultText(check.errors) : null);
         setNamedReady(true);
       })
       .catch((error: unknown) => {
@@ -359,17 +384,19 @@ export function SymbolPage() {
     if (selectedPatterns.length === 0 || scanning) return;
     setScanning(true);
     setErr(null);
+    setScanWarn(null);
     try {
       const body = asCheck(await api.scanNamedPatterns(t, selectedPatterns));
       setMatches(body.matches);
       setSelectedPatterns(body.patterns);
       setNamedAsOf(body.as_of);
+      setScanWarn(body.errors && body.errors.length > 0 ? faultText(body.errors) : null);
       setNamedReady(true);
       setFollowDeepLink(false);
       const best = rankMatches(body.matches)[0];
       setPicked(best ? best.pattern : null);
-    } catch {
-      setErr("Scan failed");
+    } catch (error) {
+      setErr(error instanceof Error && error.message ? error.message : "Scan failed");
     } finally {
       setScanning(false);
     }
@@ -390,11 +417,32 @@ export function SymbolPage() {
 
   const last = row?.last ?? bars.at(-1)?.close ?? null;
 
+  async function togglePin() {
+    if (!row) return;
+    if (row.watchlist) {
+      await api.unpin(t);
+      setRow({ ...row, watchlist: false });
+      return;
+    }
+    setRow(await api.pin(t));
+  }
+
   return (
     <div className="symbol-page">
       <div className="quote">
         <div className="quote-id">
           <h1 className="quote-ticker">{t}</h1>
+          <button
+            type="button"
+            className={row?.watchlist ? "pin-btn on" : "pin-btn"}
+            aria-label={row?.watchlist ? "Unpin" : "Pin"}
+            title={row?.watchlist ? "Unpin" : "Pin"}
+            aria-pressed={Boolean(row?.watchlist)}
+            disabled={row == null}
+            onClick={() => void togglePin()}
+          >
+            <PinIcon />
+          </button>
           {row?.board ? <span className="board-pill">{displayBoard(row.board)}</span> : null}
           {row?.name ? <span className="quote-name">{row.name}</span> : null}
         </div>
@@ -496,6 +544,7 @@ export function SymbolPage() {
                 <Button type="button" disabled={selectedPatterns.length === 0 || scanning} onClick={() => void runNamedScan()}>
                   {scanning ? "Scanning" : "Scan"}
                 </Button>
+                {scanWarn ? <Banner kind="warn">{scanWarn}</Banner> : null}
                 {namedReady && namedAsOf ? <span className="scan-summary">as of {namedAsOf}</span> : null}
                 {namedReady && matches.length === 0 && !orphan ? (
                   <span className="pattern-empty">{namedAsOf ? "No named pattern on this ticker" : "No named pattern scan yet"}</span>

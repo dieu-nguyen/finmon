@@ -48,7 +48,12 @@ vi.mock("echarts-for-react", () => ({
   },
 }));
 
-const bars = [{ date: "2026-09-28", open: 10, high: 12, low: 9, close: 11, volume: 100 }];
+const bars = [
+  { date: "2026-08-01", open: 10, high: 12, low: 9, close: 11, volume: 100 },
+  { date: "2026-09-18", open: 10, high: 12, low: 9, close: 11, volume: 100 },
+  { date: "2026-09-20", open: 10, high: 12, low: 9, close: 11, volume: 100 },
+  { date: "2026-09-28", open: 10, high: 12, low: 9, close: 11, volume: 100 },
+];
 const catalog = [
   { id: "double_bottom", label: "Double bottom" },
   { id: "double_top", label: "Double top" },

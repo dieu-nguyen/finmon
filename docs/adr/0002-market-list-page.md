@@ -3,6 +3,8 @@
 Status: accepted
 Date: 2026-09-28
 
+The list order is pinned watchlist symbols first, then trading volume descending, then ticker. A search still puts the exact ticker and the prefix matches ahead of that order. Each row shows industry and market cap from the stored company cache, and the same pin is on the symbol page.
+
 ## Context
 
 The symbol catalog is a few thousand rows. Painting every symbol, and mixing stocks, funds, and indices in one table, is slow and easy to misread. A late response for the full catalog was painting over a search.
