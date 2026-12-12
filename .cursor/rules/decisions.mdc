@@ -1,12 +1,10 @@
 ---
-description: Decision records change only when the user asks
+description: Update or add a decision as soon as the work needs it
 alwaysApply: true
 ---
 
 # Decisions
 
-Do not create, edit, or rewrite a decision record under `docs/adr` unless the user explicitly asks to write or update that decision.
+When the work shows an existing decision under `docs/adr` is wrong or incomplete, update that decision in the same change. When the work needs a decision that does not exist yet, add the next ADR in the same change. Do not wait to be asked.
 
-When the work shows an existing decision is wrong, or a new decision is needed, say that in the reply and wait. Leave the decision files as they are.
-
-When the user states a standing preference, or a new one becomes clear from what they asked, add or update a rule in `.cursor/rules` so the next session has it. That update is the memory. It is not a decision record.
+Say what was recorded in the reply. A standing preference is added or updated in `.cursor/rules` the same way, in the same change, so the next session has it.
