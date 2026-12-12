@@ -114,6 +114,9 @@ export function Tabs({ tabs, value, onChange, stretch }: { tabs: string[]; value
             borderBottom: value === t ? "2px solid var(--accent)" : "2px solid transparent",
             color: value === t ? "var(--accent)" : "var(--text-muted)",
             fontWeight: value === t ? 600 : 400,
+            fontSize: stretch ? 12 : undefined,
+            padding: stretch ? "0 2px" : undefined,
+            whiteSpace: "nowrap",
             height: 36,
             cursor: "pointer",
           }}

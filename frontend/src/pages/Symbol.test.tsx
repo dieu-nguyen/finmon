@@ -66,8 +66,8 @@ describe("Symbol side panel", () => {
     expect(screen.getByText("Revenue").closest(".rail")).not.toBeNull();
     expect(screen.getByTestId("daily-chart").closest(".chart-frame")).not.toBeNull();
 
-    const tabs = screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Scan"].includes(button.textContent ?? ""));
-    expect(tabs.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Scan"]);
+    const tabs = screen.getAllByRole("button").filter((button) => ["Company", "Note", "Alert", "Trade", "Scan"].includes(button.textContent ?? ""));
+    expect(tabs.map((button) => button.textContent)).toEqual(["Company", "Note", "Alert", "Trade", "Scan"]);
     expect(tabs[0]).toHaveTextContent("Company");
     expect(tabs[0]).not.toHaveTextContent("Scan");
     expect(tabs[tabs.length - 1]).toHaveTextContent("Scan");
@@ -90,6 +90,65 @@ describe("Symbol side panel", () => {
     expect(scan.getByRole("combobox", { name: "Patterns" }).closest(".rail")).not.toBeNull();
     expect(scan.getByRole("combobox", { name: "Patterns" }).closest(".chart-frame")).toBeNull();
     expect(document.querySelector(".symbol-page > .scan-bar")).toBeNull();
+  });
+
+  it("fills a paper buy for this ticker from the Trade tab", async () => {
+    const emptyBook = {
+      starting_cash: 1_000_000_000,
+      cash: 1_000_000_000,
+      equity: 1_000_000_000,
+      market_value: 0,
+      realized_pnl: 0,
+      unrealized_pnl: 0,
+      total_pnl: 0,
+      positions: [],
+      fills: [],
+    };
+    const filled = {
+      ...emptyBook,
+      cash: 991_000_000,
+      equity: 1_000_000_000,
+      market_value: 9_000_000,
+      positions: [
+        {
+          ticker: "TIG",
+          name: "Thang Long",
+          quantity: 100,
+          avg_cost: 90000,
+          last: 90000,
+          market_value: 9_000_000,
+          unrealized_pnl: 0,
+          change_pct: 0,
+        },
+      ],
+      fills: [{ id: 1, ticker: "TIG", side: "buy", quantity: 100, price: 90000, realized_pnl: 0, created_at: "2026-11-14T08:00:00" }],
+    };
+    const fetchMock = vi.fn((input: RequestInfo, init?: RequestInit) => {
+      const url = String(input);
+      if (url.includes("/bars")) return json([{ date: "2026-01-02", open: 1, high: 2, low: 1, close: 2, volume: 10 }]);
+      if (url.endsWith("/company/profile")) return json({ ticker: "TIG", profile: company.profile });
+      if (url.endsWith("/company/statements")) return json({ ticker: "TIG", statements: company.statements, ratios: company.ratios });
+      if (url.endsWith("/page-note")) return json({ body: "thesis" });
+      if (url.includes("/indicators")) return json({ "sma:20": [null] });
+      if (url.endsWith("/drawings")) return json([]);
+      if (url.includes("/named-patterns")) return json({ as_of: null, patterns: [], matches: [] });
+      if (url.includes("/api/paper/orders") && init?.method === "POST") return json(filled);
+      if (url.includes("/api/paper")) return json(emptyBook);
+      return json({ ticker: "TIG", name: "Thang Long", board: "HNX", type: "stock", listed: true, last: 90000, change: 0.01, volume: 10, watchlist: false });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderSymbol();
+    await screen.findByText("Công ty Cổ phần Tập đoàn Đầu tư Thăng Long");
+    expect(fetchMock.mock.calls.every((call) => !String(call[0]).includes("/api/paper"))).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Trade" }));
+    expect(await screen.findByText("1.000.000.000")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Ticker")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill" }));
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    const order = fetchMock.mock.calls.find((call) => String(call[0]).includes("/api/paper/orders"));
+    expect(order?.[1]?.method).toBe("POST");
+    expect(JSON.parse(String(order?.[1]?.body))).toEqual({ side: "buy", ticker: "TIG", quantity: 100 });
   });
 
   it("shows the company name while statements are still loading", async () => {
