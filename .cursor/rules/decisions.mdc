@@ -1,0 +1,12 @@
+---
+description: Decision records change only when the user asks
+alwaysApply: true
+---
+
+# Decisions
+
+Do not create, edit, or rewrite a decision record under `docs/adr` unless the user explicitly asks to write or update that decision.
+
+When the work shows an existing decision is wrong, or a new decision is needed, say that in the reply and wait. Leave the decision files as they are.
+
+When the user states a standing preference, or a new one becomes clear from what they asked, add or update a rule in `.cursor/rules` so the next session has it. That update is the memory. It is not a decision record.
