@@ -3,6 +3,7 @@ import { useParams, useSearchParams } from "react-router-dom";
 import { api, type Bar, type NamedCheck, type NamedMatch, type ScanFault, type SymbolRow } from "../api";
 import { displayBoard } from "./Market";
 import { Banner, Button, ChangeCell, EmptyState, Input, PriceCell, Select, Spinner, Tabs, Toast } from "../design-system";
+import { PinIcon } from "../design-system/icons";
 import { CompanyPanel } from "./CompanyPanel";
 import { DailyChart } from "../chart/DailyChart";
 import type { Drawing, DrawingTool } from "../chart/drawings";
@@ -416,11 +417,32 @@ export function SymbolPage() {
 
   const last = row?.last ?? bars.at(-1)?.close ?? null;
 
+  async function togglePin() {
+    if (!row) return;
+    if (row.watchlist) {
+      await api.unpin(t);
+      setRow({ ...row, watchlist: false });
+      return;
+    }
+    setRow(await api.pin(t));
+  }
+
   return (
     <div className="symbol-page">
       <div className="quote">
         <div className="quote-id">
           <h1 className="quote-ticker">{t}</h1>
+          <button
+            type="button"
+            className={row?.watchlist ? "pin-btn on" : "pin-btn"}
+            aria-label={row?.watchlist ? "Unpin" : "Pin"}
+            title={row?.watchlist ? "Unpin" : "Pin"}
+            aria-pressed={Boolean(row?.watchlist)}
+            disabled={row == null}
+            onClick={() => void togglePin()}
+          >
+            <PinIcon />
+          </button>
           {row?.board ? <span className="board-pill">{displayBoard(row.board)}</span> : null}
           {row?.name ? <span className="quote-name">{row.name}</span> : null}
         </div>

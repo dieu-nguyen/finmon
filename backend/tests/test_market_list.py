@@ -1,8 +1,8 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import event
 
-from app.models import DailyBar, QuoteSnapshot, Symbol, WatchlistItem
+from app.models import CompanyCache, DailyBar, QuoteSnapshot, Symbol, WatchlistItem
 
 
 def _symbol(ticker: str, *, name: str | None = None, board: str = "HOSE", typ: str = "stock") -> Symbol:
@@ -139,6 +139,31 @@ def test_page_last_prev_and_volume_follow_newest_bars(client, db):
     assert one["last"] == 50
     assert one["volume"] == 5
     assert one["change"] == bare["change"]
+
+
+def test_list_puts_a_pin_ahead_of_higher_volume_and_shows_company_facts(client, db):
+    db.add(_symbol("PIN", name="Pinned"))
+    db.add(_symbol("HIGH", name="High volume"))
+    db.add(_symbol("LOW", name="Low volume"))
+    db.add(WatchlistItem(ticker="PIN", position=0))
+    db.add(_bar("PIN", date(2026, 9, 3), 10, volume=1))
+    db.add(_bar("HIGH", date(2026, 9, 3), 10, volume=90))
+    db.add(_bar("LOW", date(2026, 9, 3), 10, volume=40))
+    db.add(
+        CompanyCache(
+            ticker="HIGH",
+            payload={"profile": [{"sector": "Banks", "market_cap": 5000}]},
+            fetched_at=datetime(2026, 9, 3),
+        )
+    )
+    db.commit()
+    rows = client.get("/api/symbols").json()["items"]
+    assert [row["ticker"] for row in rows] == ["PIN", "HIGH", "LOW"]
+    high = next(row for row in rows if row["ticker"] == "HIGH")
+    assert high["industry"] == "Banks"
+    assert high["market_cap"] == 5000
+    assert rows[0]["watchlist"] is True
+    assert rows[0]["industry"] is None
 
 
 def test_get_symbol_is_one_row(client, db):

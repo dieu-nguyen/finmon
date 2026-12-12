@@ -27,6 +27,8 @@ export type SymbolRow = {
   last: number | null;
   change: number | null;
   volume: number | null;
+  industry?: string | null;
+  market_cap?: number | null;
   watchlist: boolean;
 };
 
