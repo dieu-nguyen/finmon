@@ -54,6 +54,11 @@ export type MarketDay = {
   value: number;
 };
 
+export type MarketIndustry = {
+  name: string;
+  volume: number;
+};
+
 export type MarketSummary = {
   sessions: number;
   as_of: string | null;
@@ -64,6 +69,8 @@ export type MarketSummary = {
     closes: number[];
   };
   days: MarketDay[];
+  industry_sessions: number;
+  industries: MarketIndustry[];
 };
 
 export type Health = {

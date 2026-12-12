@@ -5,12 +5,14 @@ from datetime import date, datetime
 from sqlalchemy import Date, and_, case, func, literal, select, union_all
 from sqlalchemy.orm import Session
 
-from app.models import DailyBar, Symbol
-from app.schemas import MarketDayOut, MarketIndexOut, MarketSummaryOut
+from app.models import CompanyCache, DailyBar, Symbol
+from app.schemas import MarketDayOut, MarketIndexOut, MarketIndustryOut, MarketSummaryOut
 
 INDEX = "VNINDEX"
 SOURCE = "dnse"
 HOSE_TYPES = ("stock", "etf")
+INDUSTRY_SESSIONS = 7
+OTHER = "Other"
 
 
 def _points(stored: int) -> float:
@@ -98,6 +100,59 @@ def _session_rows(db: Session, pairs: list[tuple[date, date | None]], dates: lis
     }
 
 
+def _sector(payload: object) -> str | None:
+    if not isinstance(payload, dict):
+        return None
+    profile = payload.get("profile")
+    row = profile if isinstance(profile, dict) else None
+    if row is None and isinstance(profile, list):
+        row = next((item for item in profile if isinstance(item, dict)), None)
+    if not isinstance(row, dict):
+        return None
+    sector = row.get("sector")
+    if isinstance(sector, str) and sector.strip():
+        return sector.strip()
+    return None
+
+
+def _volume_by_ticker(db: Session, dates: list[date]) -> dict[str, int]:
+    if not dates:
+        return {}
+    days = _dates(dates)
+    rows = db.execute(
+        select(DailyBar.ticker, func.coalesce(func.sum(DailyBar.volume), 0))
+        .select_from(Symbol)
+        .join(days, literal(True))
+        .join(DailyBar, and_(DailyBar.ticker == Symbol.ticker, DailyBar.date == days.c.d))
+        .where(
+            DailyBar.source == SOURCE,
+            Symbol.board == "HOSE",
+            Symbol.type.in_(HOSE_TYPES),
+        )
+        .group_by(DailyBar.ticker)
+        .prefix_with("STRAIGHT_JOIN")
+    ).all()
+    return {str(ticker): int(total or 0) for ticker, total in rows if int(total or 0) > 0}
+
+
+def _industries(db: Session, dates: list[date]) -> list[MarketIndustryOut]:
+    """Average daily share volume over these sessions, summed by company-cache sector."""
+    totals = _volume_by_ticker(db, dates)
+    if not totals or not dates:
+        return []
+    sectors = {
+        row.ticker: _sector(row.payload)
+        for row in db.scalars(select(CompanyCache).where(CompanyCache.ticker.in_(list(totals))))
+    }
+    sessions = len(dates)
+    summed: dict[str, float] = {}
+    for ticker, volume in totals.items():
+        name = sectors.get(ticker) or OTHER
+        summed[name] = summed.get(name, 0.0) + volume / sessions
+    ranked = sorted(summed.items(), key=lambda item: (-item[1], item[0]))
+    return [MarketIndustryOut(name=name, volume=round(volume, 2)) for name, volume in ranked]
+
+
 def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
     calendar = _calendar(db, sessions)
     window, prior = _window(calendar, sessions)
@@ -132,4 +187,6 @@ def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
             closes=[_points(close) for _day, close in window],
         ),
         days=days,
+        industry_sessions=min(INDUSTRY_SESSIONS, len(window)),
+        industries=_industries(db, [day for day, _close in window[-INDUSTRY_SESSIONS:]]),
     )

@@ -11,7 +11,9 @@ The operator moves between the market list, a symbol, scans, and patterns. The i
 
 The strip is shell chrome, pinned above every page. It sits directly under the top bar and above the page outlet, edge to edge across the app frame, and stays put while the page below scrolls.
 
-Three cells, and a fourth cell of the same width that stays empty. The empty cell is reserved space. It has no label and no placeholder. Foreign net, and any other fourth metric, are omitted on purpose.
+Four cells of the same width. Foreign net is omitted.
+
+The fourth cell is an area chart of industry. Each area is one sector from the stored company cache (`profile.sector`). Its area is that sector's average daily trading volume over the last 7 VNINDEX sessions, or fewer when fewer sessions exist. Volume is `daily_bar.volume` for HOSE stocks and ETFs on those dates only. A name with no sector is "Other". The headline is the largest sector and its share. The read does not call vnstock.
 
 Every cell shows the same 30 trading sessions. There is no switch. The sessions are the latest `VNINDEX` dates on official bars (`daily_bar.source = dnse`), not calendar days. The strip shows that latest session date.
 
@@ -25,4 +27,4 @@ The strip loads with the shell and does not block the page. A failed read leaves
 
 ## Consequences
 
-`GET /api/market/summary` is the only read. It always returns 30 sessions. A `sessions` query string is ignored. The query is the VNINDEX date list (limit 31 on `uq_daily_bar_ticker_date`), then one aggregate of HOSE stock and ETF bars on those dates. Each bar lookup is an equality on `(ticker, date)`.
+`GET /api/market/summary` is the only read. It always returns 30 sessions. A `sessions` query string is ignored. The query is the VNINDEX date list (limit 31 on `uq_daily_bar_ticker_date`), then one aggregate of HOSE stock and ETF bars on those dates, then one volume sum for the last 7 of those dates grouped by ticker, then the company cache for those tickers. Each bar lookup is an equality on `(ticker, date)`.

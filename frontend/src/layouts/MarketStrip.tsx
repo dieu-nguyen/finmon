@@ -34,6 +34,96 @@ function versusAverage(values: number[]): { text: string; tone: "up" | "down" | 
 }
 
 const SERIES_H = 36;
+const AREA_W = 200;
+const AREA_H = 52;
+const AREA_FILLS = ["#3d8bfd", "#3dd68c", "#f5a524", "#e25c5c", "#a78bfa", "#2dd4bf", "#f472b6", "#94a3b8"];
+
+export function industryRects(
+  items: { name: string; volume: number }[],
+  width: number,
+  height: number,
+): { name: string; volume: number; x: number; y: number; w: number; h: number }[] {
+  const ranked = items.filter((item) => item.volume > 0);
+  const total = ranked.reduce((sum, item) => sum + item.volume, 0);
+  if (total <= 0) return [];
+  const rows: { name: string; volume: number }[][] = [];
+  if (ranked.length <= 3) {
+    rows.push(ranked);
+  } else {
+    let used = 0;
+    let cut = 1;
+    for (let index = 0; index < ranked.length - 1; index += 1) {
+      used += ranked[index].volume;
+      cut = index + 1;
+      if (used >= total / 2) break;
+    }
+    rows.push(ranked.slice(0, cut), ranked.slice(cut));
+  }
+  const rects: { name: string; volume: number; x: number; y: number; w: number; h: number }[] = [];
+  let y = 0;
+  for (const row of rows) {
+    const rowVolume = row.reduce((sum, item) => sum + item.volume, 0);
+    const rowHeight = (rowVolume / total) * height;
+    let x = 0;
+    for (const item of row) {
+      const w = (item.volume / rowVolume) * width;
+      rects.push({ name: item.name, volume: item.volume, x, y, w, h: rowHeight });
+      x += w;
+    }
+    y += rowHeight;
+  }
+  return rects;
+}
+
+function formatShares(n: number): string {
+  const abs = Math.abs(n);
+  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
+  const scaled = abs >= 1_000_000_000 ? n / 1_000_000_000 : abs >= 1_000_000 ? n / 1_000_000 : abs >= 1_000 ? n / 1_000 : n;
+  const unit = abs >= 1_000_000_000 ? " tỷ" : abs >= 1_000_000 ? " tr" : abs >= 1_000 ? " n" : "";
+  const formatted = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 0, maximumFractionDigits: digits }).format(scaled);
+  return `${formatted}${unit}`;
+}
+
+function IndustryAreas({ items }: { items: { name: string; volume: number }[] }) {
+  const rects = industryRects(items, AREA_W, AREA_H);
+  if (rects.length === 0) return null;
+  return (
+    <svg
+      className="strip-areas"
+      data-testid="strip-industry-areas"
+      viewBox={`0 0 ${AREA_W} ${AREA_H}`}
+      width="100%"
+      height={AREA_H}
+      role="img"
+      aria-label="Industry share of average volume"
+    >
+      {rects.map((rect, index) => {
+        const label = rect.w >= 44 && rect.h >= 16;
+        const room = Math.max(1, Math.floor((rect.w - 8) / 6));
+        const text = rect.name.length > room ? `${rect.name.slice(0, room)}…` : rect.name;
+        return (
+          <g key={rect.name}>
+            <rect
+              x={rect.x + 0.5}
+              y={rect.y + 0.5}
+              width={Math.max(rect.w - 1, 0.4)}
+              height={Math.max(rect.h - 1, 0.4)}
+              fill={AREA_FILLS[index % AREA_FILLS.length]}
+              rx="1"
+            >
+              <title>{`${rect.name} · ${formatShares(rect.volume)}`}</title>
+            </rect>
+            {label ? (
+              <text x={rect.x + 4} y={rect.y + rect.h / 2 + 3} className="strip-area-label">
+                {text}
+              </text>
+            ) : null}
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
 
 function seriesWidth(count: number): number {
   return Math.max(160, count * 8);
@@ -151,9 +241,25 @@ export function MarketStrip() {
               </>
             )}
           </div>
+          <div className="strip-cell" data-testid="strip-industry">
+            <span className="strip-kicker">Industry</span>
+            {summary && summary.industries.length > 0 ? (
+              <>
+                <span className="strip-close">{summary.industries[0].name}</span>
+                <span className="strip-meta">
+                  {new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format(
+                    (summary.industries[0].volume / summary.industries.reduce((sum, item) => sum + item.volume, 0)) * 100,
+                  )}
+                  % · {summary.industry_sessions}-session avg
+                </span>
+                <IndustryAreas items={summary.industries} />
+              </>
+            ) : (
+              <span className="strip-close">—</span>
+            )}
+          </div>
         </>
       )}
-      <div className="strip-cell strip-cell-empty" data-testid="strip-slot" aria-hidden="true" />
       <div className="strip-side">
         <span className="strip-asof">{summary?.as_of ? `session ${summary.as_of}` : "session —"}</span>
       </div>

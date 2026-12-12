@@ -1,8 +1,8 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from sqlalchemy import event, select
 
-from app.models import DailyBar, Symbol
+from app.models import CompanyCache, DailyBar, Symbol
 
 
 def _symbol(ticker: str, *, board: str = "HOSE", typ: str = "stock") -> Symbol:
@@ -15,6 +15,7 @@ def _bar(
     close: int,
     *,
     value: int = 0,
+    volume: int = 1,
     source: str = "dnse",
 ) -> DailyBar:
     return DailyBar(
@@ -24,7 +25,7 @@ def _bar(
         high=close,
         low=close,
         close=close,
-        volume=1,
+        volume=volume,
         value=value,
         source=source,
     )
@@ -183,6 +184,39 @@ def test_summary_query_stays_on_the_session_dates(client, db, engine):
     assert resp.status_code == 200
     assert resp.json()["days"][-1]["value"] == sum(range(1, 41))
     assert statements
-    assert len(statements) <= 3
+    assert len(statements) <= 4
     for statement in statements:
         assert " limit " in statement or "date" in statement
+
+
+def test_industry_area_is_average_volume_of_the_last_seven_sessions(client, db):
+    days = _index_days(8)
+    db.add(_symbol("VNINDEX", typ="index"))
+    for day in days:
+        db.add(_bar("VNINDEX", day, 100_000, volume=50_000))
+    db.add(_symbol("AAA"))
+    db.add(_symbol("BBB"))
+    db.add(_symbol("CCC"))
+    db.add(_symbol("EEE", typ="etf"))
+    db.add(_symbol("HNX1", board="HNX"))
+    db.add(_bar("AAA", days[0], 10, volume=1_000))
+    for day in days[-7:]:
+        db.add(_bar("AAA", day, 10, volume=10))
+        db.add(_bar("EEE", day, 10, volume=3))
+    db.add(_bar("BBB", days[-1], 10, volume=4))
+    db.add(_bar("CCC", days[-1], 10, volume=7))
+    db.add(_bar("HNX1", days[-1], 10, volume=999))
+    fetched = datetime(2026, 10, 1)
+    db.add(CompanyCache(ticker="AAA", payload={"profile": [{"sector": "Banks"}]}, fetched_at=fetched))
+    db.add(CompanyCache(ticker="BBB", payload={"profile": {"sector": "Banks"}}, fetched_at=fetched))
+    db.add(CompanyCache(ticker="EEE", payload={"profile": [{"sector": "Funds"}]}, fetched_at=fetched))
+    db.commit()
+
+    body = client.get("/api/market/summary").json()
+    assert body["industry_sessions"] == 7
+    banks = round((10 * 7 + 4) / 7, 2)
+    assert body["industries"] == [
+        {"name": "Banks", "volume": banks},
+        {"name": "Funds", "volume": 3.0},
+        {"name": "Other", "volume": 1.0},
+    ]
