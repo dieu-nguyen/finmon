@@ -368,8 +368,8 @@ export function SymbolPage() {
       setFollowDeepLink(false);
       const best = rankMatches(body.matches)[0];
       setPicked(best ? best.pattern : null);
-    } catch {
-      setErr("Scan failed");
+    } catch (error) {
+      setErr(error instanceof Error && error.message ? error.message : "Scan failed");
     } finally {
       setScanning(false);
     }

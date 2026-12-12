@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 from sqlalchemy import select
@@ -6,7 +6,7 @@ from sqlalchemy import select
 from app.clients.telegram import TelegramSender
 from app.config import Settings
 from app.jobs.pattern_scan import format_named_message, load_windows, run_pattern_scan, wait_background_scans
-from app.models import DailyBar, PatternDef, ScanHit, ScanRun, Symbol
+from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol
 from app.patterns import method_for
 from app.patterns.lookalike import MethodResult
 from app.patterns.named import (
@@ -194,12 +194,30 @@ def test_one_ticker_and_market_detector_agree():
     assert "reference" not in (row.swings or {})
 
 
-def test_market_scan_keeps_twenty_highest_scores():
+def test_market_scan_stores_every_match_and_the_message_keeps_twenty():
     window = _double_bottom(74, 82, 89)
     windows = {f"T{i:02d}": window for i in range(HIT_CAP + 1)}
     result = score_named({"pattern": "double_bottom"}, windows)
-    assert [hit.ticker for hit in result.hits] == [f"T{i:02d}" for i in range(HIT_CAP)]
+    assert [hit.ticker for hit in result.hits] == [f"T{i:02d}" for i in range(HIT_CAP + 1)]
     assert result.compared_count == HIT_CAP + 1
+    text = format_named_message("Bottoms", AS_OF, result)
+    listed = [line.split()[0] for line in text.splitlines()[2:-1]]
+    assert listed == [f"T{i:02d}" for i in range(HIT_CAP)]
+    assert text.endswith("1 more")
+
+
+def test_one_ticker_error_does_not_drop_the_other_names(monkeypatch):
+    windows = {f"T{i:02d}": _double_bottom(74, 82, 89) for i in range(2)}
+
+    def boom(view, pattern):
+        if view is windows["T00"]:
+            raise RuntimeError("bad bars")
+        return detect(view, pattern)
+
+    monkeypatch.setattr("app.patterns.named.detect", boom)
+    result = score_named({"pattern": "double_bottom"}, windows)
+    assert [hit.ticker for hit in result.hits] == ["T01"]
+    assert result.errors == (("T00", "double_bottom", "RuntimeError: bad bars"),)
 
 
 def test_named_method_is_registered_and_does_not_call_pearson():
@@ -459,7 +477,61 @@ def test_failed_market_run_keeps_previous_hits_and_skips_telegram(client, db, mo
     assert again.json()["hits"][0]["ticker"] == "VHM"
     bad = db.scalars(select(ScanRun).where(ScanRun.status == "failed")).all()
     assert len(bad) == 1
+    assert "RuntimeError" in (bad[0].request or {}).get("error", "")
+    assert again.json()["error"]
+    assert "RuntimeError" in again.json()["error"]
     assert db.scalars(select(ScanHit).where(ScanHit.run_id == bad[0].id)).all() == []
+
+
+def test_match_row_includes_quote_company_and_age(client, db, monkeypatch):
+    window = _double_bottom(74, 82, 89)
+    db.add(_symbol("VHM", name="Vinhomes"))
+    db.add_all(_ohlc("VHM", window))
+    db.add(QuoteSnapshot(ticker="VHM", last=150, source="dnse"))
+    db.add(
+        CompanyCache(
+            ticker="VHM",
+            payload={"profile": [{"sector": "Real estate", "market_cap": 1200}]},
+            fetched_at=datetime(2026, 10, 1, 8, 0, 0),
+        )
+    )
+    db.commit()
+    monkeypatch.setattr(TelegramSender, "send", lambda self, text: True)
+    assert client.post("/api/named-scans", json={"patterns": ["double_bottom"], "scope": "all"}).status_code == 200
+    _settle(db)
+    hit = client.get("/api/named-scans").json()["hits"][0]
+    assert hit["ticker"] == "VHM"
+    assert hit["last"] == 150
+    assert hit["volume"] == 1
+    assert hit["change"] is not None
+    assert hit["industry"] == "Real estate"
+    assert hit["market_cap"] == 1200
+    assert hit["sessions_behind"] == 0
+
+
+def test_ticker_fault_keeps_the_older_hit(client, db, monkeypatch):
+    window = _double_bottom(74, 82, 89)
+    db.add(_symbol("VHM", name="Vinhomes"))
+    db.add_all(_ohlc("VHM", window))
+    db.commit()
+    monkeypatch.setattr(TelegramSender, "send", lambda self, text: True)
+    assert client.post("/api/named-scans", json={"patterns": ["double_bottom"], "scope": "all"}).status_code == 200
+    _settle(db)
+    first = client.get("/api/named-scans").json()["hits"][0]["run_id"]
+
+    def boom(_window, _pattern):
+        raise RuntimeError("bad bars")
+
+    monkeypatch.setattr("app.patterns.named.detect", boom)
+    assert client.post("/api/named-scans", json={"patterns": ["double_bottom"], "scope": "all"}).status_code == 200
+    _settle(db)
+    body = client.get("/api/named-scans").json()
+    assert body["status"] == "ok"
+    assert body["hits"][0]["ticker"] == "VHM"
+    assert body["hits"][0]["run_id"] == first
+    assert body["errors"][0]["ticker"] == "VHM"
+    assert body["errors"][0]["pattern"] == "double_bottom"
+    assert "RuntimeError" in body["errors"][0]["error"]
 
 
 def test_failed_named_telegram_keeps_the_ok_run(client, db, monkeypatch):

@@ -115,6 +115,18 @@ class HitOut(BaseModel):
     pattern: str | None = None
     run_id: int | None = None
     scanned_at: datetime | None = None
+    sessions_behind: int | None = None
+    last: int | None = None
+    change: float | None = None
+    volume: int | None = None
+    industry: str | None = None
+    market_cap: float | None = None
+
+
+class ScanFaultOut(BaseModel):
+    ticker: str
+    pattern: str
+    error: str
 
 
 class HitsOut(BaseModel):
@@ -172,6 +184,8 @@ class NamedMarketOut(BaseModel):
     hits: list[HitOut] = Field(default_factory=list)
     run_id: int | None = None
     status: str | None = None
+    error: str | None = None
+    errors: list[ScanFaultOut] = Field(default_factory=list)
 
 
 class PaperOrderIn(BaseModel):

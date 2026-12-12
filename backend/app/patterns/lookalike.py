@@ -24,6 +24,8 @@ class MethodResult:
     hits: list[Hit]
     compared_count: int
     reference_compared: bool
+    # (ticker, pattern, message) for names that were not scored. An empty tuple means every window was scored.
+    errors: tuple[tuple[str, str, str], ...] = ()
 
 
 def _minmax(closes: list[float]) -> list[float] | None:

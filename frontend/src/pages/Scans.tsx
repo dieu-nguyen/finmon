@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type NamedScan, type Pattern, type PatternCatalogItem, type PatternHits, type PatternInput, type ScanHit, type SymbolRow } from "../api";
+import { api, type NamedScan, type Pattern, type PatternCatalogItem, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions } from "../patterns/catalog";
-import { Banner, Button, Checkbox, EmptyState, Input, Select, Table } from "../design-system";
+import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
 import { NamedMatchChart } from "./NamedMatchChart";
 import { formatScannedAt } from "../time";
@@ -27,21 +27,59 @@ const emptyForm = {
 };
 
 const emptyScan: NamedScan = { as_of: null, patterns: [], scope: "all", tickers: [], hits: [] };
-const defaultMatch = { pattern: "", ticker: "", state: "all", rightEdge: 10 };
+const defaultLookEdge = 10;
+const defaultMatch = { pattern: "", ticker: "", state: "all", rightEdge: null as number | null };
 
-function matchListQuery(filter: { pattern: string; ticker: string; state: string; rightEdge: number }): string {
+function matchListQuery(filter: { pattern: string; ticker: string; state: string; rightEdge: number | null }): string {
   const params = new URLSearchParams();
   if (filter.pattern) params.set("pattern", filter.pattern);
   if (filter.ticker) params.set("ticker", filter.ticker);
   if (filter.state && filter.state !== "all") params.set("state", filter.state);
-  params.set("right_edge", String(filter.rightEdge));
-  return `?${params.toString()}`;
+  if (filter.rightEdge != null) params.set("right_edge", String(filter.rightEdge));
+  const query = params.toString();
+  return query ? `?${query}` : "";
 }
 
-function parseRightEdge(raw: string): number {
+function parseOptionalEdge(raw: string): number | null {
+  if (raw.trim() === "") return null;
   const parsed = Number.parseInt(raw, 10);
-  if (!Number.isFinite(parsed) || parsed < 0) return defaultMatch.rightEdge;
+  if (!Number.isFinite(parsed) || parsed < 0) return null;
   return parsed;
+}
+
+function parseLookEdge(raw: string): number {
+  return parseOptionalEdge(raw) ?? defaultLookEdge;
+}
+
+function asFaults(raw: unknown): ScanFault[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.flatMap((item) => {
+    if (!item || typeof item !== "object") return [];
+    const row = item as Partial<ScanFault>;
+    if (typeof row.ticker !== "string" || typeof row.pattern !== "string" || typeof row.error !== "string") return [];
+    return [{ ticker: row.ticker, pattern: row.pattern, error: row.error }];
+  });
+}
+
+function faultText(errors: ScanFault[]): string {
+  const preview = errors
+    .slice(0, 3)
+    .map((item) => `${item.ticker} ${patternLabel(item.pattern, patternOptions)}: ${item.error}`)
+    .join("; ");
+  const more = errors.length > 3 ? ` (+${errors.length - 3} more)` : "";
+  const noun = errors.length === 1 ? "name" : "names";
+  return `Skipped ${errors.length} ${noun}: ${preview}${more}`;
+}
+
+function AgeCell({ count }: { count?: number | null }) {
+  if (count == null || !Number.isFinite(count)) return <>—</>;
+  const past = count > 10;
+  return (
+    <span className={past ? "scan-age past" : "scan-age"}>
+      {count}
+      {past ? <span className="scan-age-badge">Past 10</span> : null}
+    </span>
+  );
 }
 const patternOptions = patternMenuOptions();
 
@@ -56,6 +94,8 @@ function asScan(body: unknown): NamedScan {
     hits: Array.isArray(row.hits) ? row.hits : [],
     run_id: typeof row.run_id === "number" ? row.run_id : null,
     status: typeof row.status === "string" ? row.status : null,
+    error: typeof row.error === "string" && row.error.trim() ? row.error : null,
+    errors: asFaults(row.errors),
   };
 }
 
@@ -83,7 +123,7 @@ export function Scans() {
   const [matchPattern, setMatchPattern] = useState("");
   const [matchTicker, setMatchTicker] = useState("");
   const [matchState, setMatchState] = useState(defaultMatch.state);
-  const [matchRightEdge, setMatchRightEdge] = useState(String(defaultMatch.rightEdge));
+  const [matchRightEdge, setMatchRightEdge] = useState("");
   const [appliedMatch, setAppliedMatch] = useState(defaultMatch);
   const [listedHits, setListedHits] = useState<ScanHit[] | null>(null);
   const [matchPage, setMatchPage] = useState(0);
@@ -91,8 +131,8 @@ export function Scans() {
   const [namedReload, setNamedReload] = useState(0);
   const [lookTicker, setLookTicker] = useState("");
   const [appliedLook, setAppliedLook] = useState("");
-  const [lookRightEdge, setLookRightEdge] = useState(String(defaultMatch.rightEdge));
-  const [appliedLookEdge, setAppliedLookEdge] = useState(defaultMatch.rightEdge);
+  const [lookRightEdge, setLookRightEdge] = useState(String(defaultLookEdge));
+  const [appliedLookEdge, setAppliedLookEdge] = useState(defaultLookEdge);
   const [lookEpoch, setLookEpoch] = useState(0);
   const [lookPage, setLookPage] = useState(0);
   const seededRun = useRef(false);
@@ -129,7 +169,7 @@ export function Scans() {
     const ctrl = new AbortController();
     setChartHits(null);
     api
-      .namedMatchList(`?right_edge=${appliedMatch.rightEdge}`, { signal: ctrl.signal })
+      .namedMatchList(appliedMatch.rightEdge == null ? "" : `?right_edge=${appliedMatch.rightEdge}`, { signal: ctrl.signal })
       .then((body) => {
         if (ctrl.signal.aborted) return;
         const stored = asScan(body);
@@ -157,14 +197,14 @@ export function Scans() {
     setScanning(true);
     const timer = window.setInterval(() => {
       api
-        .namedMatchList(`?right_edge=${appliedMatch.rightEdge}`)
+        .namedMatchList(appliedMatch.rightEdge == null ? "" : `?right_edge=${appliedMatch.rightEdge}`)
         .then((body) => {
           const stored = asScan(body);
           setNamed(stored);
           setChartHits(stored.hits);
           if (!scanPending(stored.status)) {
             setScanning(false);
-            if (stored.status === "failed") setErr("Scan failed");
+            if (stored.status === "failed") setErr(stored.error || "Scan failed");
           }
         })
         .catch(() => undefined);
@@ -331,8 +371,8 @@ export function Scans() {
         : `${lookSpread.min.toFixed(2)}–${lookSpread.max.toFixed(2)}`;
 
   function applyMatchSearch() {
-    const rightEdge = parseRightEdge(matchRightEdge);
-    setMatchRightEdge(String(rightEdge));
+    const rightEdge = parseOptionalEdge(matchRightEdge);
+    setMatchRightEdge(rightEdge == null ? "" : String(rightEdge));
     setAppliedMatch({ pattern: matchPattern, ticker: matchTicker.trim(), state: matchState, rightEdge });
     setMatchPage(0);
   }
@@ -345,6 +385,7 @@ export function Scans() {
       {err ? <Banner kind="error">{err}</Banner> : null}
       <section className="scan-section" aria-label="Named patterns">
         <h2 className="section-label">Named patterns</h2>
+        {named.errors && named.errors.length > 0 ? <Banner kind="warn">{faultText(named.errors)}</Banner> : null}
         <section aria-label="Named pattern summary">
           {!namedReady || chartHits == null ? (
             <EmptyState text="Loading" />
@@ -441,8 +482,8 @@ export function Scans() {
                   setNamedReload((value) => value + 1);
                   if (!scanPending(stored.status)) setScanning(false);
                 })
-                .catch(() => {
-                  setErr("Scan failed");
+                .catch((error: unknown) => {
+                  setErr(error instanceof Error && error.message ? error.message : "Scan failed");
                   setScanning(false);
                 });
             }}
@@ -507,6 +548,7 @@ export function Scans() {
               type="number"
               min={0}
               step={1}
+              placeholder="all"
               value={matchRightEdge}
               onChange={(event) => setMatchRightEdge(event.target.value)}
               style={{ background: "var(--bg)", width: 100, fontFamily: "var(--font-num)" }}
@@ -525,9 +567,15 @@ export function Scans() {
                 <tr>
                   <th>Ticker</th>
                   <th>Name</th>
+                  <th className="num">Last</th>
+                  <th className="num">Change</th>
+                  <th className="num">Volume</th>
+                  <th>Industry</th>
+                  <th className="num">Market cap</th>
                   <th>Pattern</th>
                   <th>State</th>
                   <th className="num">Score</th>
+                  <th>Age</th>
                   <th>As of</th>
                   <th>Run</th>
                   <th>Scanned</th>
@@ -541,6 +589,15 @@ export function Scans() {
                       <Link to={`/symbol/${hit.ticker}?pattern=${hit.pattern ?? ""}`}>{hit.ticker}</Link>
                     </td>
                     <td>{hit.name}</td>
+                    <td className="num">
+                      <PriceCell value={hit.last} />
+                    </td>
+                    <td className="num">
+                      <ChangeCell value={hit.change} />
+                    </td>
+                    <td className="num">{formatDong(hit.volume)}</td>
+                    <td>{hit.industry || "—"}</td>
+                    <td className="num">{formatDong(hit.market_cap)}</td>
                     <td>{patternLabel(hit.pattern, patternOptions)}</td>
                     <td>{stateLabel(hit.state)}</td>
                     <td className="score-cell">
@@ -548,6 +605,9 @@ export function Scans() {
                       <span className="score-bar" aria-hidden="true">
                         <span style={{ width: `${Math.max(0, Math.min(100, hit.score * 100))}%` }} />
                       </span>
+                    </td>
+                    <td>
+                      <AgeCell count={hit.sessions_behind} />
                     </td>
                     <td className="ticker-cell">{hit.window_end}</td>
                     <td className="ticker-cell">{typeof hit.run_id === "number" ? hit.run_id : ""}</td>
@@ -744,7 +804,7 @@ export function Scans() {
           className="scan-bar"
           onSubmit={(event) => {
             event.preventDefault();
-            const rightEdge = parseRightEdge(lookRightEdge);
+            const rightEdge = parseLookEdge(lookRightEdge);
             setLookRightEdge(String(rightEdge));
             setAppliedLook(lookTicker.trim());
             setAppliedLookEdge(rightEdge);
