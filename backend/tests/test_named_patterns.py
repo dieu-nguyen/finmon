@@ -354,6 +354,31 @@ def test_triggered_ticker_scan_is_stored_and_reread_without_detect(client, db, m
     assert sent == []
 
 
+def test_one_pattern_error_keeps_the_other_on_the_ticker(client, db, monkeypatch):
+    window = _double_bottom(74, 82, 89)
+    db.add(_symbol("VHM", name="Vinhomes"))
+    db.add_all(_ohlc("VHM", window))
+    db.commit()
+    real = detect
+
+    def wrapped(view, pattern):
+        if pattern == "double_top":
+            raise RuntimeError("bad top")
+        return real(view, pattern)
+
+    monkeypatch.setattr("app.jobs.pattern_scan.detect", wrapped)
+    resp = client.post("/api/symbols/VHM/named-patterns", json={"patterns": ["double_bottom", "double_top"]})
+    assert resp.status_code == 200
+    body = resp.json()
+    assert [row["pattern"] for row in body["matches"]] == ["double_bottom"]
+    assert body["errors"][0]["ticker"] == "VHM"
+    assert body["errors"][0]["pattern"] == "double_top"
+    assert "RuntimeError" in body["errors"][0]["error"]
+    run = db.scalars(select(ScanRun)).one()
+    assert run.status == "ok"
+    assert run.request["errors"][0]["pattern"] == "double_top"
+
+
 def _settle(db) -> None:
     wait_background_scans()
     db.rollback()

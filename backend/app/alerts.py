@@ -4,6 +4,10 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import Protocol
 
+from app.log import get_logger, report, warn
+
+log = get_logger("finmon.alerts")
+
 
 class Sender(Protocol):
     def send(self, text: str) -> bool: ...
@@ -80,8 +84,14 @@ def evaluate_rules(
             px.last,
             now_ict,
         )
-        ok = sender.send(msg)
-        if ok:
-            fired_ids.append(rule.id)
-            fired_tickers_today.add(rule.ticker)
+        try:
+            ok = sender.send(msg)
+        except Exception as exc:
+            report(log, "alert ticker=%s id=%s outcome=error error=%s: %s", rule.ticker, rule.id, type(exc).__name__, exc)
+            continue
+        if not ok:
+            warn(log, "alert ticker=%s id=%s outcome=not_sent", rule.ticker, rule.id)
+            continue
+        fired_ids.append(rule.id)
+        fired_tickers_today.add(rule.ticker)
     return fired_ids

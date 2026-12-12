@@ -88,11 +88,15 @@ def test_market_hits_stay_when_a_ticker_run_adds_another_name(client, db, monkey
 
     monkeypatch.setattr("app.jobs.pattern_scan.detect", boom)
     failed = client.post("/api/symbols/XMD/named-patterns", json={"patterns": ["double_bottom"]})
-    assert failed.status_code == 500
+    assert failed.status_code == 200
+    assert failed.json()["errors"][0]["ticker"] == "XMD"
+    assert "RuntimeError" in failed.json()["errors"][0]["error"]
     after = client.get("/api/named-scans").json()["hits"]
     assert [hit["ticker"] for hit in after] == ["VHM", "XMD"]
     assert {hit["ticker"]: hit["run_id"] for hit in after}["XMD"] == kept["XMD"]
-    bad = db.scalars(select(ScanRun).where(ScanRun.status == "failed")).one()
+    bad = db.scalars(select(ScanRun).order_by(ScanRun.id.desc())).first()
+    assert bad.status == "ok"
+    assert bad.request["errors"][0]["pattern"] == "double_bottom"
     assert db.scalars(select(ScanHit).where(ScanHit.run_id == bad.id)).all() == []
 
 

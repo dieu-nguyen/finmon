@@ -8,7 +8,10 @@ from sqlalchemy.orm import Session
 
 from app.clients.dnse import DnseClient, Instrument
 from app.config import Settings
+from app.log import get_logger, report
 from app.models import DailyBar, IngestWatermark, QuoteSnapshot, Symbol, WatchlistItem
+
+log = get_logger("finmon.quotes")
 
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -98,7 +101,15 @@ def ingest_watchlist_quotes(
         return
     try:
         tickers = [w.ticker for w in db.scalars(select(WatchlistItem)).all()]
-        for ticker in tickers:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "quote poll failed error=%s", message)
+        db.rollback()
+        write_watermark(db, "quotes", "error", message[:500])
+        return
+    failed: list[str] = []
+    for ticker in tickers:
+        try:
             sym = db.get(Symbol, ticker)
             board = sym.board if sym else None
             quote = client.latest_quote(ticker, board_id=board or None)
@@ -123,9 +134,11 @@ def ingest_watchlist_quotes(
                 row.time = datetime.now(timezone.utc).replace(tzinfo=None)
             if quote.last:
                 apply_quote_candle(db, ticker, quote.last, now.date())
-        db.commit()
-        write_watermark(db, "quotes", "ok")
-    except Exception as exc:
-        db.rollback()
-        write_watermark(db, "quotes", "error", str(exc))
-        raise
+            db.commit()
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            report(log, "quote poll ticker=%s outcome=error error=%s", ticker, message)
+            db.rollback()
+            failed.append(f"{ticker} {message}")
+    note = "; ".join(failed)[:500]
+    write_watermark(db, "quotes", "ok", note)

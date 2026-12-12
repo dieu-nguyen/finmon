@@ -159,6 +159,7 @@ class NamedCheckOut(BaseModel):
     as_of: date | None = None
     patterns: list[str] = Field(default_factory=list)
     matches: list[NamedMatchOut] = Field(default_factory=list)
+    errors: list[ScanFaultOut] = Field(default_factory=list)
 
 
 class CatalogItem(BaseModel):

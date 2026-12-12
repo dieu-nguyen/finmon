@@ -62,3 +62,25 @@ def test_telegram_failure_does_not_mark_fired():
     sender = FakeSender(ok=False)
     fired = evaluate_rules([_rule()], {"VCB": LastPrice("VCB", 100, "HOSE")}, NOW, sender)
     assert fired == []
+
+
+def test_one_alert_error_keeps_the_next():
+    class Sender:
+        def __init__(self) -> None:
+            self.sent: list[str] = []
+
+        def send(self, text: str) -> bool:
+            if "VCB" in text:
+                raise RuntimeError("telegram down")
+            self.sent.append(text)
+            return True
+
+    sender = Sender()
+    fired = evaluate_rules(
+        [_rule(id=1, ticker="VCB"), _rule(id=2, ticker="ACB")],
+        {"VCB": LastPrice("VCB", 100, "HOSE"), "ACB": LastPrice("ACB", 100, "HNX")},
+        NOW,
+        sender,
+    )
+    assert fired == [2]
+    assert len(sender.sent) == 1

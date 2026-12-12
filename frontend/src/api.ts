@@ -159,6 +159,7 @@ export type NamedCheck = {
   as_of: string | null;
   patterns: string[];
   matches: NamedMatch[];
+  errors?: ScanFault[];
 };
 
 export type PatternCatalogItem = { id: string; label: string };

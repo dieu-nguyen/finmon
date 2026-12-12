@@ -9,6 +9,9 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.jobs.evaluate_alerts import evaluate_alerts
 from app.jobs.ingest import ingest_watchlist_quotes
+from app.log import get_logger, report
+
+log = get_logger("finmon.quotes")
 from app.routers import alerts, annotations, bars, company, meta, paper, patterns, symbols, watchlist
 
 
@@ -16,8 +19,14 @@ def _run_quotes() -> None:
     settings = get_settings()
     db = SessionLocal()
     try:
-        ingest_watchlist_quotes(db, settings)
-        evaluate_alerts(db, settings)
+        try:
+            ingest_watchlist_quotes(db, settings)
+        except Exception as exc:
+            report(log, "quote poll crashed error=%s: %s", type(exc).__name__, exc)
+        try:
+            evaluate_alerts(db, settings)
+        except Exception as exc:
+            report(log, "alert evaluation crashed error=%s: %s", type(exc).__name__, exc)
     finally:
         db.close()
 

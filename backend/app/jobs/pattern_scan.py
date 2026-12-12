@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.clients.telegram import TelegramSender
 from app.config import Settings, get_settings
 from app.db import SessionLocal
-from app.log import get_logger
+from app.log import get_logger, report, warn
 from app.models import DailyBar, PatternDef, ScanHit, ScanRun, Symbol
 from app.patterns import Hit, MethodResult, method_for
 from app.patterns.named import HIT_CAP, PATTERN_LABELS, detect, pattern_lookback, score_named
@@ -144,7 +144,9 @@ def _score_one(
     try:
         fn = method_for(pattern.kind)
         result = fn(spec, windows)
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "lookalike scan failed pattern=%s error=%s", pattern.name, message)
         if existing is None:
             db.add(
                 ScanRun(
@@ -156,6 +158,7 @@ def _score_one(
                     compared_count=0,
                     as_of=as_of,
                     reference_compared=False,
+                    request={"error": message[:300]},
                 )
             )
         else:
@@ -165,6 +168,7 @@ def _score_one(
             existing.compared_count = 0
             existing.as_of = as_of
             existing.reference_compared = False
+            existing.request = {**(existing.request or {}), "error": message[:300]}
         db.commit()
         return False
     if existing is None:
@@ -187,6 +191,14 @@ def _score_one(
         run.compared_count = result.compared_count
         run.as_of = as_of
         run.reference_compared = result.reference_compared
+    if result.errors:
+        run.request = {
+            **(run.request or {}),
+            "errors": [
+                {"ticker": ticker, "pattern": pattern_name, "error": message}
+                for ticker, pattern_name, message in result.errors
+            ],
+        }
     db.flush()
     for hit in result.hits:
         db.add(
@@ -207,11 +219,18 @@ def _score_one(
     else:
         reference = str(spec.get("reference") or "").upper()
         message = format_scan_message(pattern.name, reference, as_of, result)
-    try:
-        sender.send(message)
-    except Exception:
-        return True
+    _send_notice(sender, pattern.name, message)
     return True
+
+
+def _send_notice(sender: TelegramSender, pattern_name: str, message: str) -> None:
+    try:
+        ok = sender.send(message)
+    except Exception as exc:
+        report(log, "scan telegram failed pattern=%s error=%s: %s", pattern_name, type(exc).__name__, exc)
+        return
+    if ok is False:
+        warn(log, "scan telegram failed pattern=%s outcome=not_sent", pattern_name)
 
 
 def run_pattern_scan(db: Session, as_of: date, settings: Settings | None = None) -> None:
@@ -275,7 +294,7 @@ def _spawn_scan(target) -> None:
         try:
             target()
         except Exception:
-            log.exception("background scan crashed")
+            report(log, "background scan crashed")
             return
 
     thread = threading.Thread(target=runner, daemon=True)
@@ -321,23 +340,28 @@ def execute_lookalike(run_id: int, settings: Settings | None = None) -> None:
             return
         pattern = db.get(PatternDef, run.pattern_id)
         if pattern is None:
-            _mark_scan_failed(run_id)
+            warn(log, "lookalike scan failed run_id=%s error=pattern missing", run_id)
+            _mark_scan_failed(run_id, "pattern missing")
             return
         as_of = _latest_as_of(db, None) or date.today()
         try:
             windows, eligible = load_windows(db, as_of)
-        except Exception:
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            report(log, "lookalike scan failed run_id=%s error=%s", run_id, message)
             db.rollback()
-            _mark_scan_failed(run_id)
+            _mark_scan_failed(run_id, message)
             return
         sender = TelegramSender(settings.telegram_bot_token, settings.telegram_chat_id)
         try:
             _score_one(db, pattern, windows, eligible, as_of, sender, existing=run)
         finally:
             sender._client.close()
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "lookalike scan failed run_id=%s error=%s", run_id, message)
         db.rollback()
-        _mark_scan_failed(run_id)
+        _mark_scan_failed(run_id, message)
     finally:
         db.close()
 
@@ -426,8 +450,9 @@ def _notify_market(settings: Settings, as_of: date, hits: list[Hit]) -> None:
             as_of,
             MethodResult(hits=hits, compared_count=len(hits), reference_compared=True),
         )
-        sender.send(message)
-    except Exception:
+        _send_notice(sender, "Named patterns", message)
+    except Exception as exc:
+        report(log, "scan telegram failed pattern=Named patterns error=%s: %s", type(exc).__name__, exc)
         return
     finally:
         sender._client.close()
@@ -549,27 +574,9 @@ def trigger_named_ticker(db: Session, ticker: str, patterns: list[str]) -> None:
     try:
         window = load_one_window(db, symbol, max(pattern_lookback(name) for name in patterns))
         as_of = window.window_end if window is not None else date.today()
-        hits: list[Hit] = []
-        if window is not None:
-            for name in patterns:
-                found = detect(window, name)
-                if found is not None:
-                    hits.append(
-                        Hit(
-                            ticker=symbol,
-                            score=found.score,
-                            window_start=found.window_start,
-                            window_end=found.window_end,
-                            state=found.state,
-                            swings=found.swings,
-                            pattern=found.pattern,
-                        )
-                    )
-        eligible = 1 if window is not None else 0
-        request = {**request, "compared": [symbol] if window is not None else []}
     except Exception as exc:
         message = f"{type(exc).__name__}: {exc}"
-        log.exception("named ticker scan failed ticker=%s error=%s", symbol, message)
+        report(log, "named ticker scan failed ticker=%s error=%s", symbol, message)
         db.rollback()
         _save_named_run(
             db,
@@ -580,7 +587,33 @@ def trigger_named_ticker(db: Session, ticker: str, patterns: list[str]) -> None:
             request={**request, "error": message[:300]},
             hits=[],
         )
-        raise NamedScanFailed(message[:300]) from None
+        raise NamedScanFailed(message[:300]) from exc
+    hits: list[Hit] = []
+    faults: list[dict[str, str]] = []
+    if window is not None:
+        for name in patterns:
+            try:
+                found = detect(window, name)
+            except Exception as exc:
+                message = f"{type(exc).__name__}: {exc}"
+                faults.append({"ticker": symbol, "pattern": name, "error": message[:300]})
+                warn(log, "named scan pattern=%s ticker=%s outcome=error error=%s", name, symbol, message)
+                continue
+            if found is None:
+                continue
+            hits.append(
+                Hit(
+                    ticker=symbol,
+                    score=found.score,
+                    window_start=found.window_start,
+                    window_end=found.window_end,
+                    state=found.state,
+                    swings=found.swings,
+                    pattern=found.pattern,
+                )
+            )
+    eligible = 1 if window is not None else 0
+    request = {**request, "compared": [symbol] if window is not None else [], "errors": faults}
     _save_named_run(
         db,
         status="ok",

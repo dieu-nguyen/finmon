@@ -4,8 +4,11 @@ import math
 from dataclasses import dataclass
 from datetime import date
 
+from app.log import get_logger, warn
 from app.patterns.registry import register
 from app.patterns.windows import Window
+
+log = get_logger("finmon.scan")
 
 
 @dataclass(frozen=True)
@@ -71,15 +74,22 @@ def score_lookalike(spec: dict, windows: dict[str, Window]) -> MethodResult:
 
     compared = 0
     ranked: list[tuple[float, str, Window]] = []
+    errors: list[tuple[str, str, str]] = []
     for ticker in sorted(windows):
         if ticker == reference:
             continue
-        window = windows[ticker]
-        norm = _minmax(window.closes)
-        if norm is None or len(norm) != len(ref_norm):
+        try:
+            window = windows[ticker]
+            norm = _minmax(window.closes)
+            if norm is None or len(norm) != len(ref_norm):
+                continue
+            compared += 1
+            score = pearson(ref_norm, norm)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            errors.append((ticker, "lookalike", message[:300]))
+            warn(log, "lookalike scan ticker=%s outcome=error error=%s", ticker, message)
             continue
-        compared += 1
-        score = pearson(ref_norm, norm)
         if score is None or score < min_score:
             continue
         ranked.append((score, ticker, window))
@@ -88,4 +98,4 @@ def score_lookalike(spec: dict, windows: dict[str, Window]) -> MethodResult:
         Hit(ticker=ticker, score=score, window_start=window.window_start, window_end=window.window_end)
         for score, ticker, window in ranked[: max(top_k, 0)]
     ]
-    return MethodResult(hits=hits, compared_count=compared, reference_compared=True)
+    return MethodResult(hits=hits, compared_count=compared, reference_compared=True, errors=tuple(errors))

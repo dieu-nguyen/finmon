@@ -7,7 +7,7 @@ Date: 2026-12-12
 
 Jobs walk many units: a ticker, a pattern, an alert, a company part, or one vendor endpoint. A bare `except` that returns, or a single exception that rolls back the whole loop, hides the failed unit and throws away the units that already succeeded. The API process has to stay up either way. A log line is how we see the failure. The log call itself must not become the crash.
 
-This record is the rule. It does not change the jobs.
+This record is the rule. The jobs follow it.
 
 ## Decision
 
@@ -25,17 +25,10 @@ Vendor libraries that print response bodies stay quiet. Our one-line log is the 
 
 ## Consequences
 
-Named market scan already follows this for ticker and pattern pairs. `score_named` logs the warning, stores `request.errors`, keeps status ok, and writes the other hits. The finish line reports `failed`. The Telegram send after that run still swallows its exception with no log (`_notify_market`).
+A named market scan and a look-alike score keep going after one ticker fails. The warning names the ticker and pattern, `request.errors` stores it, and the other hits are written. The run stays ok. A Scan-tab pattern that raises is stored the same way and the other patterns on that ticker are kept. The symbol Scan tab shows those errors. The run fails, and the HTTP error keeps the cause, only when the shared window cannot be loaded.
 
-These paths still hide the failure or fail the whole run:
+A quote poll commits each watchlist ticker on its own. A failed ticker is logged and named on the watermark. The watermark stays ok. The other quotes are saved. Alerts still run. One alert send that raises or returns false is logged and skipped. The other alerts are saved. A DNSE quote logs a failed trades, quotes, or secdef call and still returns the parts that arrived. A company part that fails is logged and left empty so the other parts return. A company route that cannot start logs the cause and returns 503 with that exception attached.
 
-- Look-alike `_score_one` marks that pattern failed and commits, with no log. The daily loop does continue to the next pattern. `execute_lookalike` marks the run failed when windows fail or the outer body raises, with no message and no log. A Telegram send failure returns success and does not log.
-- A named Scan-tab run treats one pattern exception as a failed run for every pattern on that ticker. The failure is logged and stored, then raised as HTTP 500.
-- `score_lookalike` has no per-ticker guard. An exception there fails that pattern.
-- Quote ingest commits every watchlist ticker in one transaction. One ticker rolls the poll back, writes an error watermark, and raises. There is no per-ticker log. APScheduler keeps the API process up. The other quotes from that poll are not saved.
-- Alert evaluation has no guard around send. `TelegramSender.send` returns false on a non-200 and raises on a transport error. A raise skips the rest of the rules and skips the commit. A false return is not logged. Recorded deliveries are only the sends that returned true, and those rows store `telegram_ok=true`.
-- `latest_quote` tries trades, quotes, and secdef. Each `HTTPError` is ignored with no log. The partial quote is returned.
-- Company `vnstock` reads log and return an empty part. `CompanyLoad._part` swallows a second time with no log if the future itself raises. The company routes answer 503 and drop the cause.
-- Backfill already isolates a ticker: it writes that row's status, logs skip or error, and prints one finish line. A 401 or 403 stops the process with a logged fatal exit. Taking the lock logs when the lock is busy. The lock query itself re-raises with no log. A non-auth failure of the shared instrument list fails the whole run, and the outer handler logs it.
+Backfill already isolates a ticker, logs skip or error, and prints one finish line. A 401 or 403 stops the process with a logged fatal exit. A lock query that fails is logged and then raised. A non-auth failure of the shared instrument list fails the whole run, and the outer handler logs it.
 
-Follow-up work applies this decision to those paths. It does not add a new job runner.
+A Telegram send failure is logged and does not change the saved scan. `report` and `warn` swallow a broken log handler so the log line itself cannot fail the job.

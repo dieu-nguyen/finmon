@@ -14,6 +14,9 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from app.log import get_logger, warn
+
+log = get_logger("finmon.dnse")
 
 
 def _rfc2822_now() -> str:
@@ -415,8 +418,8 @@ class DnseClient:
             )
             last = trade.last
             board = trade.board
-        except httpx.HTTPError:
-            pass
+        except httpx.HTTPError as exc:
+            warn(log, "dnse quote ticker=%s part=trades error=%s", symbol, type(exc).__name__)
         try:
             quote = parse_quote(
                 self._request("GET", f"/price/{symbol}/quotes/latest", params=params).json(),
@@ -427,8 +430,8 @@ class DnseClient:
             ceiling = quote.ceiling
             floor = quote.floor
             board = board or quote.board
-        except httpx.HTTPError:
-            pass
+        except httpx.HTTPError as exc:
+            warn(log, "dnse quote ticker=%s part=quotes error=%s", symbol, type(exc).__name__)
         try:
             extra = parse_quote(self._request("GET", f"/price/{symbol}/secdef").json(), symbol)
             last = last or extra.last
@@ -436,8 +439,8 @@ class DnseClient:
             ceiling = extra.ceiling if extra.ceiling is not None else ceiling
             floor = extra.floor if extra.floor is not None else floor
             board = board or extra.board
-        except httpx.HTTPError:
-            pass
+        except httpx.HTTPError as exc:
+            warn(log, "dnse quote ticker=%s part=secdef error=%s", symbol, type(exc).__name__)
         return Quote(
             ticker=symbol,
             last=last,

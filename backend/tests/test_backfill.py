@@ -15,7 +15,7 @@ from app.jobs.rate_limit import (
     OHLC_HOUR_PAUSE,
     RateLimiter,
 )
-from app.models import BarSync, DailyBar, QuoteSnapshot, Symbol, WatchlistItem
+from app.models import BarSync, DailyBar, IngestWatermark, QuoteSnapshot, Symbol, WatchlistItem
 
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 
@@ -308,6 +308,33 @@ def test_quote_poll_does_not_change_dnse_bar(db):
     assert candle.high == 90_000
     snap = db.get(QuoteSnapshot, "VCB")
     assert snap.last == 99_000
+
+
+def test_one_quote_error_keeps_the_other_ticker(db):
+    db.add(Symbol(ticker="VCB", name="Vietcombank", board="HOSE", type="stock", listed=True))
+    db.add(Symbol(ticker="ACB", name="ACB", board="HNX", type="stock", listed=True))
+    db.add(WatchlistItem(ticker="VCB", position=0))
+    db.add(WatchlistItem(ticker="ACB", position=1))
+    db.commit()
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            if symbol == "ACB":
+                raise RuntimeError("acb down")
+            from app.clients.dnse import Quote
+
+            return Quote(ticker=symbol, last=99_000, ref=90_000, ceiling=96_000, floor=84_000, board="G1")
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True)
+    assert db.get(QuoteSnapshot, "VCB").last == 99_000
+    assert db.get(QuoteSnapshot, "ACB") is None
+    mark = db.scalar(select(IngestWatermark).where(IngestWatermark.job == "quotes"))
+    assert mark.status == "ok"
+    assert "ACB" in mark.message
+    assert "RuntimeError" in mark.message
 
 
 def test_duplicate_date_in_one_chunk_keeps_last_bar(db):

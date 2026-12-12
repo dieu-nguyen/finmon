@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from app.config import Settings
-from app.log import get_logger
+from app.log import get_logger, warn
 
 log = get_logger("finmon.vnstock")
 
@@ -42,7 +42,8 @@ class CompanyLoad:
     def _part(self, name: str) -> Any:
         try:
             value = self._futures[name].result()
-        except Exception:
+        except Exception as exc:
+            warn(log, "vnstock ticker=- part=%s error=%s", name, type(exc).__name__)
             return _EMPTY[name]
         if value is None:
             return _EMPTY[name]

@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.log import get_logger, report
 from app.jobs.pattern_scan import (
     LookalikeScanFailed,
     NamedScanFailed,
@@ -36,6 +37,7 @@ from app.schemas import (
 from app.routers.symbols import _change
 
 router = APIRouter(prefix="/api")
+log = get_logger("finmon.scan")
 
 
 def _fields(body: PatternIn) -> dict:
@@ -195,8 +197,9 @@ def scan_lookalike(pattern_id: int, db: Session = Depends(get_db)) -> HitsOut:
         raise HTTPException(400, "reference is required")
     try:
         accept_lookalike(db, pattern.id, get_settings())
-    except LookalikeScanFailed:
-        raise HTTPException(500, "scan failed") from None
+    except LookalikeScanFailed as exc:
+        report(log, "lookalike scan failed pattern_id=%s error=%s", pattern_id, exc)
+        raise HTTPException(500, str(exc) or "scan failed") from exc
     return pattern_hits(pattern_id, db)
 
 
@@ -610,9 +613,11 @@ def run_named_scan(body: NamedMarketIn, db: Session = Depends(get_db)) -> NamedM
 def named_patterns(ticker: str, db: Session = Depends(get_db)) -> NamedCheckOut:
     symbol = ticker.strip().upper()
     view, hits, times = _combined_named_hits(db)
+    ticker_run = latest_named_run(db, mode="ticker", ticker=symbol)
+    errors = _scan_faults((ticker_run.request or {}).get("errors") if ticker_run is not None else None)
     result = view.get(symbol)
     if result is None:
-        return NamedCheckOut(ticker=symbol)
+        return NamedCheckOut(ticker=symbol, errors=errors)
     req = result.run.request or {}
     symbol_hits = [hit for hit in hits if hit.ticker == symbol and _pattern_of(hit)]
     anchors = [_anchor_date(hit) for hit in symbol_hits]
@@ -622,6 +627,7 @@ def named_patterns(ticker: str, db: Session = Depends(get_db)) -> NamedCheckOut:
         ticker=symbol,
         as_of=result.run.as_of,
         patterns=list(req.get("patterns") or []),
+        errors=errors,
         matches=[
             NamedMatchOut(
                 pattern=_pattern_of(hit),
@@ -645,5 +651,6 @@ def scan_named_patterns(ticker: str, body: NamedTickerIn, db: Session = Depends(
     try:
         trigger_named_ticker(db, ticker, patterns)
     except NamedScanFailed as exc:
-        raise HTTPException(500, str(exc) or "scan failed") from None
+        report(log, "named ticker scan failed ticker=%s error=%s", ticker, exc)
+        raise HTTPException(500, str(exc) or "scan failed") from exc
     return named_patterns(ticker, db)

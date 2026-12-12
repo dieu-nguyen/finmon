@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from app.clients.dnse import DnseClient, OhlcvBar
 from app.config import Settings, get_settings
 from app.db import SessionLocal
-from app.log import get_logger
+from app.log import get_logger, report
 
 log = get_logger("finmon.backfill")
 from app.jobs.ingest import upsert_instrument
@@ -82,7 +82,8 @@ def _lock(db: Session) -> bool:
     try:
         got = conn.execute(text("SELECT GET_LOCK(:name, 0)"), {"name": LOCK_NAME}).scalar()
         conn.commit()
-    except Exception:
+    except Exception as exc:
+        report(log, "backfill lock failed error=%s: %s", type(exc).__name__, exc)
         conn.close()
         raise
     if int(got or 0) != 1:
