@@ -4,7 +4,7 @@ import { api, type NamedScan, type Pattern, type PatternCatalogItem, type Patter
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions } from "../patterns/catalog";
-import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, formatDong } from "../design-system";
+import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
 import { NamedMatchChart } from "./NamedMatchChart";
 import { formatScannedAt } from "../time";
@@ -111,6 +111,7 @@ export function Scans() {
   const [refQ, setRefQ] = useState("");
   const [refHits, setRefHits] = useState<SymbolRow[]>([]);
   const [err, setErr] = useState<string | null>(null);
+  const [scanTab, setScanTab] = useState("Patterns");
   const [named, setNamed] = useState<NamedScan>(emptyScan);
   const [namedReady, setNamedReady] = useState(false);
   const [pickedPatterns, setPickedPatterns] = useState<string[]>([]);
@@ -378,15 +379,19 @@ export function Scans() {
   }
 
   return (
-    <div>
+    <div className="scans-page">
       <div className="page-head">
         <h1 className="page-title">Scans</h1>
       </div>
       {err ? <Banner kind="error">{err}</Banner> : null}
+      <div className="scan-tabs">
+        <Tabs tabs={["Patterns", "Look-alike"]} value={scanTab} onChange={setScanTab} />
+      </div>
+      {scanTab === "Look-alike" ? null : (
       <section className="scan-section" aria-label="Named patterns">
         <h2 className="section-label">Named patterns</h2>
         {named.errors && named.errors.length > 0 ? <Banner kind="warn">{faultText(named.errors)}</Banner> : null}
-        <section aria-label="Named pattern summary">
+        <section className="scan-overview" aria-label="Named pattern summary">
           {!namedReady || chartHits == null ? (
             <EmptyState text="Loading" />
           ) : matchSummary.length === 0 ? (
@@ -394,6 +399,7 @@ export function Scans() {
           ) : (
             <>
               <NamedMatchChart rows={matchSummary} />
+              <div className="scan-counts">
               <Table className="heads-up" aria-label="Pattern counts">
                 <thead>
                   <tr>
@@ -414,9 +420,11 @@ export function Scans() {
                   ))}
                 </tbody>
               </Table>
+              </div>
             </>
           )}
         </section>
+        <div className="scan-action">
         <div className="scan-bar">
           <label className="field">
             Patterns
@@ -496,6 +504,8 @@ export function Scans() {
             {named.patterns.map((id) => patternLabel(id, patternOptions)).join(", ") || "Patterns"} · {scopeText} · as of {named.as_of}
           </div>
         ) : null}
+        </div>
+        <div className="scan-result">
         <form
           className="scan-bar"
           onSubmit={(event) => {
@@ -562,6 +572,7 @@ export function Scans() {
           <EmptyState text={named.hits.length === 0 ? (named.as_of ? "No names at or above the floor" : "No named pattern scan yet") : "No matches"} />
         ) : (
           <>
+            <div className="table-scroll">
             <Table className="heads-up" aria-label="Named matches">
               <thead>
                 <tr>
@@ -626,6 +637,7 @@ export function Scans() {
                 ))}
               </tbody>
             </Table>
+            </div>
             <div className="pager">
               <span>
                 {matchFrom}–{matchTo} of {matchRows.length}
@@ -646,7 +658,10 @@ export function Scans() {
             </div>
           </>
         )}
+        </div>
       </section>
+      )}
+      {scanTab === "Look-alike" ? (
       <section className="scan-section" aria-label="Look-alike">
         <h2 className="section-label">Look-alike</h2>
         <section aria-label="Look-alike summary">
@@ -670,6 +685,7 @@ export function Scans() {
             </>
           )}
         </section>
+        <div className="scan-action">
         {lookalikes.length > 0 ? (
           <div className="chips">
             {lookalikes.map((row) => (
@@ -800,6 +816,8 @@ export function Scans() {
             </div>
           ) : null}
         </form>
+        </div>
+        <div className="scan-result">
         <form
           className="scan-bar"
           onSubmit={(event) => {
@@ -848,6 +866,7 @@ export function Scans() {
           <EmptyState text="No matches" />
         ) : (
           <>
+            <div className="table-scroll">
             <Table className="heads-up" aria-label="Look-alike hits">
               <thead>
                 <tr>
@@ -881,6 +900,7 @@ export function Scans() {
                 ))}
               </tbody>
             </Table>
+            </div>
             <div className="pager">
               <span>
                 {lookFrom}–{lookTo} of {lookRows.length}
@@ -896,7 +916,9 @@ export function Scans() {
             </div>
           </>
         )}
+        </div>
       </section>
+      ) : null}
     </div>
   );
 }

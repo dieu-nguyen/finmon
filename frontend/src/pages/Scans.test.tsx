@@ -163,9 +163,9 @@ describe("Scans named patterns", () => {
     expect(calls.filter((call) => call.url.includes("/named-scans")).every((call) => call.method === "GET")).toBe(true);
     expect(screen.queryByRole("link", { name: "Compare" })).not.toBeInTheDocument();
 
+    fireEvent.click(screen.getByRole("button", { name: "Look-alike" }));
     const lookalike = within(screen.getByRole("region", { name: (value) => value === "Look-alike" }));
     const lookSummary = within(lookalike.getByRole("region", { name: "Look-alike summary" }));
-    expect(screen.getByRole("region", { name: "Named patterns" }).compareDocumentPosition(screen.getByRole("region", { name: (value) => value === "Look-alike" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(lookalike.getByRole("heading", { name: "Look-alike" })).toBeInTheDocument();
     expect(lookSummary.getByText("No look-alike result")).toBeInTheDocument();
     expect(lookSummary.queryByText("Forming")).not.toBeInTheDocument();
@@ -175,18 +175,20 @@ describe("Scans named patterns", () => {
     expect(lookalike.queryByRole("combobox", { name: "Ticker scope" })).not.toBeInTheDocument();
     expect(lookalike.getByRole("button", { name: "Scan" })).toBeDisabled();
 
-    fireEvent.click(named.getByRole("button", { name: "Remove Double bottom" }));
-    expect(named.getByRole("button", { name: "Scan" })).toBeDisabled();
-    fireEvent.click(named.getByRole("combobox", { name: "Patterns" }));
-    fireEvent.click(within(named.getByRole("listbox", { name: "Patterns" })).getByRole("option", { name: "Double top" }));
-    fireEvent.click(named.getByRole("button", { name: "Remove All" }));
-    expect(named.getByRole("button", { name: "Scan" })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Patterns" }));
+    const namedAgain = within(screen.getByRole("region", { name: "Named patterns" }));
+    fireEvent.click(namedAgain.getByRole("button", { name: "Remove Double bottom" }));
+    expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
+    fireEvent.click(namedAgain.getByRole("combobox", { name: "Patterns" }));
+    fireEvent.click(within(namedAgain.getByRole("listbox", { name: "Patterns" })).getByRole("option", { name: "Double top" }));
+    fireEvent.click(namedAgain.getByRole("button", { name: "Remove All" }));
+    expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
 
-    fireEvent.click(named.getByRole("combobox", { name: "Tickers" }));
-    fireEvent.change(named.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
+    fireEvent.click(namedAgain.getByRole("combobox", { name: "Tickers" }));
+    fireEvent.change(namedAgain.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
     fireEvent.click(await screen.findByRole("option", { name: /VHM/ }));
-    expect(named.getByRole("button", { name: "Scan" })).toBeEnabled();
-    fireEvent.click(named.getByRole("button", { name: "Scan" }));
+    expect(namedAgain.getByRole("button", { name: "Scan" })).toBeEnabled();
+    fireEvent.click(namedAgain.getByRole("button", { name: "Scan" }));
 
     await waitFor(() => expect(posts).toHaveLength(1));
     expect(posts[0]).toEqual({ patterns: ["double_top"], scope: "subset", tickers: ["VHM"] });
@@ -518,8 +520,8 @@ describe("Scans named patterns", () => {
       </MemoryRouter>,
     );
 
-    const summary = within(await screen.findByRole("region", { name: "Named pattern summary" }));
-    const matches = within(screen.getByRole("region", { name: "Named patterns" }));
+    let summary = within(await screen.findByRole("region", { name: "Named pattern summary" }));
+    let matches = within(screen.getByRole("region", { name: "Named patterns" }));
     const chartSeries = () => summary.getByTestId("named-summary-chart").getAttribute("data-series");
     expect(await matches.findByRole("link", { name: "VHM" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toBeInTheDocument();
@@ -530,9 +532,13 @@ describe("Scans named patterns", () => {
     expect(matches.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(null);
     expect(summary.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
     expect(summary.queryByRole("spinbutton", { name: "Right edge" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Look-alike" }));
     const lookalike = within(screen.getByRole("region", { name: (value) => value === "Look-alike" }));
     expect(lookalike.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
     expect(lookalike.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(10);
+    fireEvent.click(screen.getByRole("button", { name: "Patterns" }));
+    summary = within(screen.getByRole("region", { name: "Named pattern summary" }));
+    matches = within(screen.getByRole("region", { name: "Named patterns" }));
     const chartCalls = () => calls.filter((url) => namedScanPath(url) && url.includes("right_edge=") && !url.includes("state="));
     const before = chartSeries();
     expect(before).toBe(
@@ -723,6 +729,7 @@ describe("Scans named patterns", () => {
       </MemoryRouter>,
     );
 
+    fireEvent.click(screen.getByRole("button", { name: "Look-alike" }));
     const section = within(await screen.findByRole("region", { name: (value) => value === "Look-alike" }));
     const summary = within(section.getByRole("region", { name: "Look-alike summary" }));
     expect(await summary.findByText(/symbols matched/)).toBeInTheDocument();

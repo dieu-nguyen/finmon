@@ -542,11 +542,47 @@ a.strip-cell:hover { background: var(--bg-hover); }
   color: var(--text);
   font-weight: 600;
 }
+.scans-page { min-width: 0; max-width: 100%; }
+.scan-tabs { margin-bottom: var(--space-3); }
+.scan-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
+  gap: var(--space-3);
+  align-items: start;
+  margin-bottom: var(--space-3);
+}
+.scan-counts {
+  max-height: 160px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+.scan-action {
+  min-width: 0;
+  margin-bottom: var(--space-3);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.scan-result { min-width: 0; }
+.table-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+}
+.table-scroll .terminal-table {
+  width: max-content;
+  min-width: 100%;
+}
+.table-scroll th,
+.table-scroll td { white-space: nowrap; }
 .named-summary-chart {
   background: var(--bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  margin-bottom: var(--space-3);
+  margin-bottom: 0;
+}
+@media (max-width: 800px) {
+  .scan-overview { grid-template-columns: minmax(0, 1fr); }
 }
 .section-label {
   margin: 0 0 var(--space-3);

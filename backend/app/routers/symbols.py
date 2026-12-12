@@ -1,7 +1,7 @@
 from datetime import date
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import case, func, or_, select, union_all
+from sqlalchemy import and_, case, func, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.chart_bars import INTERVALS, aggregate_candles, chart_window
@@ -181,18 +181,23 @@ def list_symbols(
     if clauses:
         stmt = stmt.where(*clauses)
         count_stmt = count_stmt.where(*clauses)
+    # One newest date per ticker on uq_daily_bar_ticker_date, then that bar's volume.
+    # A per-symbol ORDER BY date DESC inside the sort filesorts each ticker's history.
+    latest_dates = select(DailyBar.ticker, func.max(DailyBar.date).label("date")).group_by(DailyBar.ticker).subquery()
     latest_volume = (
-        select(DailyBar.volume)
-        .where(DailyBar.ticker == Symbol.ticker)
-        .order_by(DailyBar.date.desc())
-        .limit(1)
-        .scalar_subquery()
+        select(DailyBar.ticker.label("ticker"), DailyBar.volume.label("volume"))
+        .join(
+            latest_dates,
+            and_(DailyBar.ticker == latest_dates.c.ticker, DailyBar.date == latest_dates.c.date),
+        )
+        .subquery()
     )
+    stmt = stmt.outerjoin(latest_volume, latest_volume.c.ticker == Symbol.ticker)
     pinned_first = case((WatchlistItem.ticker.is_not(None), 0), else_=1)
     if rank is not None:
-        stmt = stmt.order_by(rank, pinned_first, latest_volume.desc(), Symbol.ticker)
+        stmt = stmt.order_by(rank, pinned_first, latest_volume.c.volume.desc(), Symbol.ticker)
     else:
-        stmt = stmt.order_by(pinned_first, latest_volume.desc(), Symbol.ticker)
+        stmt = stmt.order_by(pinned_first, latest_volume.c.volume.desc(), Symbol.ticker)
 
     total = int(db.scalar(count_stmt) or 0)
     page = db.execute(stmt.limit(limit).offset(offset)).all()
