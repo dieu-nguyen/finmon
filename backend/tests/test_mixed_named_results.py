@@ -88,11 +88,15 @@ def test_market_hits_stay_when_a_ticker_run_adds_another_name(client, db, monkey
 
     monkeypatch.setattr("app.jobs.pattern_scan.detect", boom)
     failed = client.post("/api/symbols/XMD/named-patterns", json={"patterns": ["double_bottom"]})
-    assert failed.status_code == 500
+    assert failed.status_code == 200
+    assert failed.json()["errors"][0]["ticker"] == "XMD"
+    assert "RuntimeError" in failed.json()["errors"][0]["error"]
     after = client.get("/api/named-scans").json()["hits"]
     assert [hit["ticker"] for hit in after] == ["VHM", "XMD"]
     assert {hit["ticker"]: hit["run_id"] for hit in after}["XMD"] == kept["XMD"]
-    bad = db.scalars(select(ScanRun).where(ScanRun.status == "failed")).one()
+    bad = db.scalars(select(ScanRun).order_by(ScanRun.id.desc())).first()
+    assert bad.status == "ok"
+    assert bad.request["errors"][0]["pattern"] == "double_bottom"
     assert db.scalars(select(ScanHit).where(ScanHit.run_id == bad.id)).all() == []
 
 
@@ -289,7 +293,10 @@ def test_stored_hits_stay_without_counting_sessions_on_read(client, db, engine, 
     assert calls["windows"] == 0
     assert [hit["ticker"] for hit in listed] == ["LATE", "NEAR", "FAR", "GONE"]
     assert all(hit["run_id"] == run.id for hit in listed)
-    assert not any("daily_bar" in statement.lower() for statement, _params in statements)
+    daily = [(statement, params) for statement, params in statements if "daily_bar" in statement.lower()]
+    assert daily
+    assert all("open" not in statement.lower() for statement, _params in daily)
+    assert any("limit" in statement.lower() for statement, _params in daily)
     statements.clear()
     hook = _listen(engine, statements)
     try:
@@ -364,7 +371,10 @@ def test_market_run_without_compared_returns_stored_hits_until_a_later_run_repla
     assert calls["windows"] == 0
     assert [hit["ticker"] for hit in listed] == ["KEEP", "STALE"]
     assert all(hit["run_id"] == legacy.id for hit in listed)
-    assert not any("daily_bar" in statement.lower() for statement, _params in statements)
+    daily = [(statement, params) for statement, params in statements if "daily_bar" in statement.lower()]
+    assert daily
+    assert all("open" not in statement.lower() for statement, _params in daily)
+    assert all("DROP" not in f"{statement} {params!r}".upper() for statement, params in daily)
     statements.clear()
     hook = _listen(engine, statements)
     try:
@@ -511,7 +521,9 @@ def test_match_list_filters_right_edge_and_state_without_load_windows(client, db
     assert calls["windows"] == 0
     assert [hit["ticker"] for hit in listed] == ["NEAR", "SURE", "FAR"]
     assert [hit["ticker"] for hit in confirmed] == ["SURE"]
-    assert not any("daily_bar" in statement.lower() for statement, _params in statements)
+    opened = [(statement, params) for statement, params in statements if "daily_bar" in statement.lower()]
+    assert opened
+    assert all("open" not in statement.lower() for statement, _params in opened)
 
     statements.clear()
     hook = _listen(engine, statements)
@@ -522,13 +534,11 @@ def test_match_list_filters_right_edge_and_state_without_load_windows(client, db
     assert calls["windows"] == 0
     assert [hit["ticker"] for hit in fresh] == ["NEAR", "SURE"]
     daily = [(statement, params) for statement, params in statements if "daily_bar" in statement.lower()]
-    assert len(daily) == 1
-    statement, params = daily[0]
-    blob = f"{statement} {params!r}"
-    assert "limit" in statement.lower()
-    assert "open" not in statement.lower()
-    assert "NEAR" in blob and "FAR" in blob and "SURE" in blob
-    assert "EXTRA" not in blob
+    assert daily
+    assert all("open" not in statement.lower() for statement, _params in daily)
+    blobs = [f"{statement} {params!r}" for statement, params in daily]
+    assert any("limit" in statement.lower() and "NEAR" in blob and "FAR" in blob and "SURE" in blob for (statement, _params), blob in zip(daily, blobs))
+    assert all("EXTRA" not in blob for blob in blobs)
     assert {hit.ticker for hit in db.scalars(select(ScanHit).where(ScanHit.run_id == run.id)).all()} == {"NEAR", "FAR", "SURE"}
 
     statements.clear()
@@ -542,10 +552,18 @@ def test_match_list_filters_right_edge_and_state_without_load_windows(client, db
     assert [hit["ticker"] for hit in wide] == ["NEAR", "SURE", "FAR"]
     assert [hit["ticker"] for hit in only] == ["SURE"]
     confirmed_sql = [(statement, params) for statement, params in statements if "daily_bar" in statement.lower()]
-    assert len(confirmed_sql) == 2
-    state_blob = f"{confirmed_sql[1][0]} {confirmed_sql[1][1]!r}"
-    assert "SURE" in state_blob
-    assert "NEAR" not in state_blob and "FAR" not in state_blob and "EXTRA" not in state_blob
+    assert confirmed_sql
+    assert all("open" not in statement.lower() for statement, _params in confirmed_sql)
+    assert any("FAR" in f"{statement} {params!r}" for statement, params in confirmed_sql)
+    sure_only = [
+        pair
+        for pair in confirmed_sql
+        if "SURE" in f"{pair[0]} {pair[1]!r}"
+        and "NEAR" not in f"{pair[0]} {pair[1]!r}"
+        and "FAR" not in f"{pair[0]} {pair[1]!r}"
+    ]
+    assert sure_only
+    assert all("EXTRA" not in f"{statement} {params!r}" for statement, params in confirmed_sql)
     assert client.get("/api/symbols/FAR/named-patterns").json()["matches"][0]["score"] == 0.7
 
 

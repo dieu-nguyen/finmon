@@ -1,0 +1,10 @@
+---
+description: Update or add a decision as soon as the work needs it
+alwaysApply: true
+---
+
+# Decisions
+
+When the work shows an existing decision under `docs/adr` is wrong or incomplete, update that decision in the same change. When the work needs a decision that does not exist yet, add the next ADR in the same change. Do not wait to be asked.
+
+Say what was recorded in the reply. A standing preference is added or updated in `.cursor/rules` the same way, in the same change, so the next session has it.

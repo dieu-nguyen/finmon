@@ -359,18 +359,61 @@ describe("indicator drawing", () => {
     const flagDates = (flag.option.xAxis[0] as { data: string[] }).data;
     expect(flagDates.slice(0, channelBars.length)).toEqual(channelBars.map((bar) => bar.date));
     expect(flagDates).toHaveLength(channelBars.length + FUTURE_SCROLL_BARS);
-    expect(flag.option.yAxis[0]?.min).toBeUndefined();
-    expect(flag.option.yAxis[0]?.max).toBeUndefined();
+    expect(flag.option.yAxis[0]?.max).toBeGreaterThan(34);
+    expect(flag.option.yAxis[0]?.min).toBeLessThan(8);
     const flagCandle = seriesOf(flag).find((item) => item.type === "candlestick");
     expect(flagCandle?.markLine?.data).toEqual(
       expect.arrayContaining([
         [
-          expect.objectContaining({ coord: ["2026-10-05", 10] }),
-          expect.objectContaining({ coord: ["2026-10-06", 12] }),
+          expect.objectContaining({ coord: ["2026-10-05", 10], lineStyle: expect.objectContaining({ type: "dashed" }) }),
+          expect.objectContaining({ coord: ["2026-10-21", 34] }),
         ],
         [
           expect.objectContaining({ coord: ["2026-10-05", 8] }),
-          expect.objectContaining({ coord: ["2026-10-07", 9] }),
+          expect.objectContaining({ coord: ["2026-10-21", 14] }),
+        ],
+      ]),
+    );
+  });
+
+  it("snaps a pattern onto the candle that contains the session and draws the swing line", () => {
+    const weekBars: Bar[] = [
+      { date: "2026-01-02", open: 10, high: 12, low: 8, close: 11, volume: 1 },
+      { date: "2026-01-09", open: 11, high: 14, low: 9, close: 12, volume: 1 },
+    ];
+    const view = buildDailyOption({
+      bars: weekBars,
+      drawings: [],
+      patternMark: {
+        pattern: "double_bottom",
+        points: [
+          { date: "2025-12-20", price: 7, role: "low" },
+          { date: "2026-01-02", price: 9, role: "low" },
+          { date: "2026-01-06", price: 13, role: "peak" },
+        ],
+        neckline: [
+          { date: "2026-01-05", price: 12 },
+          { date: "2026-01-09", price: 12 },
+        ],
+      },
+      indicatorIds: [],
+      indicatorData: null,
+      colors,
+    });
+    const candle = seriesOf(view).find((item) => item.type === "candlestick");
+    const marked = JSON.stringify(candle?.markPoint?.data ?? []);
+    expect(marked).not.toContain("2025-12-20");
+    expect(marked).toContain("2026-01-02");
+    expect(marked).toContain("2026-01-09");
+    expect(candle?.markLine?.data).toEqual(
+      expect.arrayContaining([
+        [
+          expect.objectContaining({ coord: ["2026-01-02", 9] }),
+          expect.objectContaining({ coord: ["2026-01-09", 13] }),
+        ],
+        [
+          expect.objectContaining({ coord: ["2026-01-09", 12] }),
+          expect.objectContaining({ coord: ["2026-01-09", 12] }),
         ],
       ]),
     );

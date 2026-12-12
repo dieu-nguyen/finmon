@@ -10,9 +10,12 @@ from sqlalchemy.orm import Session
 from app.clients.telegram import TelegramSender
 from app.config import Settings, get_settings
 from app.db import SessionLocal
+from app.log import get_logger, report, warn
 from app.models import DailyBar, PatternDef, ScanHit, ScanRun, Symbol
 from app.patterns import Hit, MethodResult, method_for
-from app.patterns.named import PATTERN_LABELS, detect, pattern_lookback, score_named
+from app.patterns.named import HIT_CAP, PATTERN_LABELS, detect, pattern_lookback, score_named
+
+log = get_logger("finmon.scan")
 from app.patterns.windows import Window
 
 WINDOW = 90
@@ -97,13 +100,18 @@ def load_one_window(db: Session, ticker: str, length: int = WINDOW) -> Window | 
 def format_named_message(name: str, as_of: date, result: MethodResult) -> str:
     if not result.hits:
         return f"{name}: as of {as_of.isoformat()} — nothing cleared the floor"
+    ranked = sorted(result.hits, key=lambda hit: (-hit.score, hit.ticker, hit.pattern or ""))
+    shown = ranked[:HIT_CAP]
     lines = [name, f"as of {as_of.isoformat()}"]
-    for hit in result.hits:
+    for hit in shown:
         label = PATTERN_LABELS.get(hit.pattern or "", "")
         tail = f" {hit.state}" if hit.state else ""
         if label:
             tail = f"{tail} {label}"
         lines.append(f"{hit.ticker} {hit.score:.4f}{tail}")
+    extra = len(ranked) - len(shown)
+    if extra:
+        lines.append(f"{extra} more")
     return "\n".join(lines)
 
 
@@ -136,7 +144,9 @@ def _score_one(
     try:
         fn = method_for(pattern.kind)
         result = fn(spec, windows)
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "lookalike scan failed pattern=%s error=%s", pattern.name, message)
         if existing is None:
             db.add(
                 ScanRun(
@@ -148,6 +158,7 @@ def _score_one(
                     compared_count=0,
                     as_of=as_of,
                     reference_compared=False,
+                    request={"error": message[:300]},
                 )
             )
         else:
@@ -157,6 +168,7 @@ def _score_one(
             existing.compared_count = 0
             existing.as_of = as_of
             existing.reference_compared = False
+            existing.request = {**(existing.request or {}), "error": message[:300]}
         db.commit()
         return False
     if existing is None:
@@ -179,6 +191,14 @@ def _score_one(
         run.compared_count = result.compared_count
         run.as_of = as_of
         run.reference_compared = result.reference_compared
+    if result.errors:
+        run.request = {
+            **(run.request or {}),
+            "errors": [
+                {"ticker": ticker, "pattern": pattern_name, "error": message}
+                for ticker, pattern_name, message in result.errors
+            ],
+        }
     db.flush()
     for hit in result.hits:
         db.add(
@@ -199,11 +219,18 @@ def _score_one(
     else:
         reference = str(spec.get("reference") or "").upper()
         message = format_scan_message(pattern.name, reference, as_of, result)
-    try:
-        sender.send(message)
-    except Exception:
-        return True
+    _send_notice(sender, pattern.name, message)
     return True
+
+
+def _send_notice(sender: TelegramSender, pattern_name: str, message: str) -> None:
+    try:
+        ok = sender.send(message)
+    except Exception as exc:
+        report(log, "scan telegram failed pattern=%s error=%s: %s", pattern_name, type(exc).__name__, exc)
+        return
+    if ok is False:
+        warn(log, "scan telegram failed pattern=%s outcome=not_sent", pattern_name)
 
 
 def run_pattern_scan(db: Session, as_of: date, settings: Settings | None = None) -> None:
@@ -230,6 +257,9 @@ def run_pattern_scan(db: Session, as_of: date, settings: Settings | None = None)
 class NamedScanFailed(Exception):
     """Scoring failed after a failed scan_run was stored."""
 
+    def __init__(self, message: str = "scan failed") -> None:
+        super().__init__(message)
+
 
 class LookalikeScanFailed(Exception):
     """Scoring failed after a failed scan_run was stored."""
@@ -244,7 +274,7 @@ def wait_background_scans(timeout: float = 60) -> None:
         _SCAN_THREADS[:] = [thread for thread in _SCAN_THREADS if thread.is_alive()]
 
 
-def _mark_scan_failed(run_id: int) -> None:
+def _mark_scan_failed(run_id: int, message: str = "") -> None:
     db = SessionLocal()
     try:
         run = db.get(ScanRun, run_id)
@@ -252,6 +282,8 @@ def _mark_scan_failed(run_id: int) -> None:
             return
         run.status = "failed"
         run.finished_at = _now()
+        if message:
+            run.request = {**(run.request or {}), "error": message[:300]}
         db.commit()
     finally:
         db.close()
@@ -262,6 +294,7 @@ def _spawn_scan(target) -> None:
         try:
             target()
         except Exception:
+            report(log, "background scan crashed")
             return
 
     thread = threading.Thread(target=runner, daemon=True)
@@ -307,23 +340,28 @@ def execute_lookalike(run_id: int, settings: Settings | None = None) -> None:
             return
         pattern = db.get(PatternDef, run.pattern_id)
         if pattern is None:
-            _mark_scan_failed(run_id)
+            warn(log, "lookalike scan failed run_id=%s error=pattern missing", run_id)
+            _mark_scan_failed(run_id, "pattern missing")
             return
         as_of = _latest_as_of(db, None) or date.today()
         try:
             windows, eligible = load_windows(db, as_of)
-        except Exception:
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            report(log, "lookalike scan failed run_id=%s error=%s", run_id, message)
             db.rollback()
-            _mark_scan_failed(run_id)
+            _mark_scan_failed(run_id, message)
             return
         sender = TelegramSender(settings.telegram_bot_token, settings.telegram_chat_id)
         try:
             _score_one(db, pattern, windows, eligible, as_of, sender, existing=run)
         finally:
             sender._client.close()
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "lookalike scan failed run_id=%s error=%s", run_id, message)
         db.rollback()
-        _mark_scan_failed(run_id)
+        _mark_scan_failed(run_id, message)
     finally:
         db.close()
 
@@ -412,8 +450,9 @@ def _notify_market(settings: Settings, as_of: date, hits: list[Hit]) -> None:
             as_of,
             MethodResult(hits=hits, compared_count=len(hits), reference_compared=True),
         )
-        sender.send(message)
-    except Exception:
+        _send_notice(sender, "Named patterns", message)
+    except Exception as exc:
+        report(log, "scan telegram failed pattern=Named patterns error=%s: %s", type(exc).__name__, exc)
         return
     finally:
         sender._client.close()
@@ -466,17 +505,23 @@ def execute_named_market(run_id: int, settings: Settings | None = None) -> None:
             as_of = _latest_as_of(db, only) or date.today()
             windows, eligible = load_windows(db, as_of, only, max(pattern_lookback(name) for name in patterns))
             hits: list[Hit] = []
+            faults: list[dict[str, str]] = []
             for name in patterns:
-                hits.extend(score_named({"pattern": name}, windows).hits)
+                result = score_named({"pattern": name}, windows)
+                hits.extend(result.hits)
+                for ticker, pattern_name, message in result.errors:
+                    faults.append({"ticker": ticker, "pattern": pattern_name, "error": message})
             compared = len(windows)
-            request = {**request, "compared": sorted(windows)}
-        except Exception:
+            request = {**request, "compared": sorted(windows), "errors": faults}
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            log.exception("named market scan failed run_id=%s error=%s", run_id, message)
             db.rollback()
             failed = db.get(ScanRun, run_id)
             if failed is not None and failed.status == "accepted":
                 failed.status = "failed"
                 failed.finished_at = _now()
-                failed.request = request
+                failed.request = {**request, "error": message[:300]}
                 db.commit()
             return
         finished = db.get(ScanRun, run_id)
@@ -505,10 +550,20 @@ def execute_named_market(run_id: int, settings: Settings | None = None) -> None:
                 )
             )
         db.commit()
+        log.info(
+            "named market scan finished run_id=%s patterns=%s compared=%s hits=%s failed=%s",
+            run_id,
+            ",".join(patterns),
+            compared,
+            len(hits),
+            len(faults),
+        )
         _notify_market(settings, as_of, hits)
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        log.exception("named market scan failed run_id=%s error=%s", run_id, message)
         db.rollback()
-        _mark_scan_failed(run_id)
+        _mark_scan_failed(run_id, message)
     finally:
         db.close()
 
@@ -519,25 +574,9 @@ def trigger_named_ticker(db: Session, ticker: str, patterns: list[str]) -> None:
     try:
         window = load_one_window(db, symbol, max(pattern_lookback(name) for name in patterns))
         as_of = window.window_end if window is not None else date.today()
-        hits: list[Hit] = []
-        if window is not None:
-            for name in patterns:
-                found = detect(window, name)
-                if found is not None:
-                    hits.append(
-                        Hit(
-                            ticker=symbol,
-                            score=found.score,
-                            window_start=found.window_start,
-                            window_end=found.window_end,
-                            state=found.state,
-                            swings=found.swings,
-                            pattern=found.pattern,
-                        )
-                    )
-        eligible = 1 if window is not None else 0
-        request = {**request, "compared": [symbol] if window is not None else []}
-    except Exception:
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        report(log, "named ticker scan failed ticker=%s error=%s", symbol, message)
         db.rollback()
         _save_named_run(
             db,
@@ -545,10 +584,36 @@ def trigger_named_ticker(db: Session, ticker: str, patterns: list[str]) -> None:
             as_of=date.today(),
             eligible=0,
             compared=0,
-            request=request,
+            request={**request, "error": message[:300]},
             hits=[],
         )
-        raise NamedScanFailed
+        raise NamedScanFailed(message[:300]) from exc
+    hits: list[Hit] = []
+    faults: list[dict[str, str]] = []
+    if window is not None:
+        for name in patterns:
+            try:
+                found = detect(window, name)
+            except Exception as exc:
+                message = f"{type(exc).__name__}: {exc}"
+                faults.append({"ticker": symbol, "pattern": name, "error": message[:300]})
+                warn(log, "named scan pattern=%s ticker=%s outcome=error error=%s", name, symbol, message)
+                continue
+            if found is None:
+                continue
+            hits.append(
+                Hit(
+                    ticker=symbol,
+                    score=found.score,
+                    window_start=found.window_start,
+                    window_end=found.window_end,
+                    state=found.state,
+                    swings=found.swings,
+                    pattern=found.pattern,
+                )
+            )
+    eligible = 1 if window is not None else 0
+    request = {**request, "compared": [symbol] if window is not None else [], "errors": faults}
     _save_named_run(
         db,
         status="ok",
@@ -607,6 +672,22 @@ def _request_patterns(raw: object) -> set[str]:
     return found
 
 
+def _failed_pairs(run: ScanRun) -> set[tuple[str, str]]:
+    """Pairs this run did not score. An older hit for that pair stays."""
+    raw = (run.request or {}).get("errors")
+    if not isinstance(raw, list):
+        return set()
+    found: set[tuple[str, str]] = set()
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get("ticker") or "").strip().upper()
+        pattern = str(item.get("pattern") or "").strip()
+        if ticker and pattern:
+            found.add((ticker, pattern))
+    return found
+
+
 def _swing_pattern(hit: ScanHit) -> str:
     swings = hit.swings if isinstance(hit.swings, dict) else {}
     pattern = swings.get("pattern") if isinstance(swings, dict) else None
@@ -633,7 +714,8 @@ def combined_named(db: Session) -> dict[str, NamedTickerResult]:
     A run covers a pair when `request.patterns` includes that pattern and the run covered
     that ticker. Coverage is `request.compared` when that list is stored. Otherwise a
     subset or one-ticker run covers `request.tickers`. A market run with no `compared`
-    list covers only tickers that have hits on that run. The latest covering run supplies
+    list covers only tickers that have hits on that run. A pair listed in `request.errors`
+    was not scored, so an older hit for that pair stays. The latest covering run supplies
     the pair. No hit on that run drops the pair, including any older hit. A pattern the
     run did not select is left alone. Freshness was applied when the hit was stored.
     `run` on each ticker is the newest run that covered it for any selected pattern.
@@ -656,6 +738,7 @@ def combined_named(db: Session) -> dict[str, NamedTickerResult]:
         hit_rows = by_run.get(run.id, [])
         covered = _covered_tickers(run, {hit.ticker.strip().upper() for hit in hit_rows})
         patterns = _request_patterns((run.request or {}).get("patterns"))
+        failed = _failed_pairs(run)
         if not covered or not patterns:
             continue
         grouped: dict[tuple[str, str], list[ScanHit]] = {}
@@ -665,13 +748,15 @@ def combined_named(db: Session) -> dict[str, NamedTickerResult]:
                 continue
             grouped.setdefault((hit.ticker.strip().upper(), pattern), []).append(hit)
         for symbol in covered:
-            if symbol not in newest:
-                newest[symbol] = run
+            spoke = False
             for pattern in patterns:
                 key = (symbol, pattern)
-                if key in assigned:
+                if key in assigned or key in failed:
                     continue
                 assigned[key] = list(grouped.get(key, []))
+                spoke = True
+            if spoke and symbol not in newest:
+                newest[symbol] = run
     pending: dict[str, list[ScanHit]] = {symbol: [] for symbol in newest}
     for (symbol, _pattern), rows in assigned.items():
         pending[symbol].extend(rows)

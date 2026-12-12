@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.db import get_db
+from app.log import get_logger, report
 from app.jobs.pattern_scan import (
     LookalikeScanFailed,
     NamedScanFailed,
@@ -18,7 +19,7 @@ from app.jobs.pattern_scan import (
     latest_named_run,
     trigger_named_ticker,
 )
-from app.models import DailyBar, PatternDef, ScanHit, ScanRun, Symbol
+from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol
 from app.patterns.named import PATTERN_LABELS, PATTERNS
 from app.schemas import (
     CatalogItem,
@@ -31,9 +32,12 @@ from app.schemas import (
     NamedTickerIn,
     PatternIn,
     PatternOut,
+    ScanFaultOut,
 )
+from app.routers.symbols import _change
 
 router = APIRouter(prefix="/api")
+log = get_logger("finmon.scan")
 
 
 def _fields(body: PatternIn) -> dict:
@@ -193,8 +197,9 @@ def scan_lookalike(pattern_id: int, db: Session = Depends(get_db)) -> HitsOut:
         raise HTTPException(400, "reference is required")
     try:
         accept_lookalike(db, pattern.id, get_settings())
-    except LookalikeScanFailed:
-        raise HTTPException(500, "scan failed") from None
+    except LookalikeScanFailed as exc:
+        report(log, "lookalike scan failed pattern_id=%s error=%s", pattern_id, exc)
+        raise HTTPException(500, str(exc) or "scan failed") from exc
     return pattern_hits(pattern_id, db)
 
 
@@ -256,7 +261,18 @@ def _combined_named_hits(db: Session) -> tuple[dict[str, NamedTickerResult], lis
     return view, hits, times
 
 
-def _named_hit_out(hit: ScanHit, names: dict[str, str], scanned_at: datetime | None) -> HitOut:
+def _named_hit_out(
+    hit: ScanHit,
+    names: dict[str, str],
+    scanned_at: datetime | None,
+    *,
+    sessions_behind: int | None = None,
+    last: int | None = None,
+    change: float | None = None,
+    volume: int | None = None,
+    industry: str | None = None,
+    market_cap: float | None = None,
+) -> HitOut:
     return HitOut(
         ticker=hit.ticker,
         name=names.get(hit.ticker) or hit.ticker,
@@ -268,7 +284,138 @@ def _named_hit_out(hit: ScanHit, names: dict[str, str], scanned_at: datetime | N
         pattern=_pattern_of(hit) or None,
         run_id=hit.run_id,
         scanned_at=scanned_at,
+        sessions_behind=sessions_behind,
+        last=last,
+        change=change,
+        volume=volume,
+        industry=industry,
+        market_cap=market_cap,
     )
+
+
+def _profile_row(payload: object) -> dict:
+    if not isinstance(payload, dict):
+        return {}
+    profile = payload.get("profile")
+    if isinstance(profile, dict):
+        return profile
+    if isinstance(profile, list):
+        for item in profile:
+            if isinstance(item, dict):
+                return item
+    return {}
+
+
+def _industry_and_cap(payload: object) -> tuple[str | None, float | None]:
+    row = _profile_row(payload)
+    sector = row.get("sector")
+    industry = sector.strip() if isinstance(sector, str) and sector.strip() else None
+    raw = row.get("market_cap")
+    market_cap: float | None = None
+    if isinstance(raw, bool):
+        market_cap = None
+    elif isinstance(raw, (int, float)):
+        market_cap = float(raw)
+    elif isinstance(raw, str) and raw.strip():
+        try:
+            market_cap = float(raw)
+        except ValueError:
+            market_cap = None
+    return industry, market_cap
+
+
+def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None, float | None, int | None]]:
+    """Last, change, and volume from the quote and the two newest closes. Dates and closes only."""
+    unique = list(dict.fromkeys(ticker.strip().upper() for ticker in tickers if ticker and ticker.strip()))
+    if not unique:
+        return {}
+    snaps = {row.ticker: row for row in db.scalars(select(QuoteSnapshot).where(QuoteSnapshot.ticker.in_(unique)))}
+    parts = [
+        select(DailyBar.ticker, DailyBar.date, DailyBar.close, DailyBar.volume)
+        .where(DailyBar.ticker == ticker)
+        .order_by(DailyBar.date.desc())
+        .limit(2)
+        for ticker in unique
+    ]
+    rows = db.execute(parts[0] if len(parts) == 1 else union_all(*parts)).all()
+    grouped: dict[str, list[tuple[date, int, int]]] = {}
+    for ticker, day, close, volume in rows:
+        parsed = _parse_day(day)
+        if parsed is None:
+            continue
+        grouped.setdefault(str(ticker), []).append((parsed, int(close), int(volume)))
+    facts: dict[str, tuple[int | None, float | None, int | None]] = {}
+    for ticker in unique:
+        bars = sorted(grouped.get(ticker, []), key=lambda item: item[0], reverse=True)
+        snap = snaps.get(ticker)
+        volume = bars[0][2] if bars else None
+        if snap is not None:
+            last: int | None = snap.last
+            prev = bars[0][1] if bars else None
+        else:
+            last = bars[0][1] if bars else None
+            prev = bars[1][1] if len(bars) > 1 else None
+        facts[ticker] = (last, _change(last, prev), volume)
+    return facts
+
+
+def _company_facts(db: Session, tickers: list[str]) -> dict[str, tuple[str | None, float | None]]:
+    unique = list(dict.fromkeys(ticker.strip().upper() for ticker in tickers if ticker and ticker.strip()))
+    if not unique:
+        return {}
+    rows = db.scalars(select(CompanyCache).where(CompanyCache.ticker.in_(unique)))
+    return {row.ticker: _industry_and_cap(row.payload) for row in rows}
+
+
+def _behind_by_hit(db: Session, hits: list[ScanHit]) -> dict[int, int | None]:
+    anchors = {hit.id: _anchor_date(hit) for hit in hits}
+    earliest_by_ticker: dict[str, date] = {}
+    for hit in hits:
+        anchor = anchors.get(hit.id)
+        if anchor is None:
+            continue
+        ticker = hit.ticker.strip().upper()
+        current = earliest_by_ticker.get(ticker)
+        if current is None or anchor < current:
+            earliest_by_ticker[ticker] = anchor
+    dates: dict[str, list[date]] = {}
+    if earliest_by_ticker:
+        earliest = min(earliest_by_ticker.values())
+        rows = db.execute(
+            select(DailyBar.ticker, DailyBar.date).where(
+                DailyBar.ticker.in_(list(earliest_by_ticker)),
+                DailyBar.date > earliest,
+            )
+        ).all()
+        for ticker, day in rows:
+            parsed = _parse_day(day)
+            if parsed is not None:
+                dates.setdefault(str(ticker), []).append(parsed)
+    return {hit.id: _sessions_behind(anchors.get(hit.id), dates.get(hit.ticker.strip().upper(), [])) for hit in hits}
+
+
+def _scan_faults(raw: object) -> list[ScanFaultOut]:
+    if not isinstance(raw, list):
+        return []
+    faults: list[ScanFaultOut] = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        ticker = str(item.get("ticker") or "").strip().upper()
+        pattern = str(item.get("pattern") or "").strip()
+        error = str(item.get("error") or "").strip()
+        if ticker and pattern and error:
+            faults.append(ScanFaultOut(ticker=ticker, pattern=pattern, error=error))
+    return faults
+
+
+def _request_error(raw: object) -> str | None:
+    if not isinstance(raw, dict):
+        return None
+    message = raw.get("error")
+    if not isinstance(message, str) or not message.strip():
+        return None
+    return message.strip()
 
 
 def _parse_day(raw: object) -> date | None:
@@ -408,14 +555,36 @@ def _read_named_market(
     req = (source.request or {}) if source is not None else {}
     scope = req.get("scope") if req.get("scope") in ("all", "subset") else "all"
     names = _symbol_names(db, [hit.ticker for hit in narrowed])
+    quotes = _quote_facts(db, [hit.ticker for hit in narrowed])
+    companies = _company_facts(db, [hit.ticker for hit in narrowed])
+    behind = _behind_by_hit(db, narrowed)
+    hit_rows: list[HitOut] = []
+    for hit in narrowed:
+        last, change, volume = quotes.get(hit.ticker.strip().upper(), (None, None, None))
+        industry, market_cap = companies.get(hit.ticker.strip().upper(), (None, None))
+        hit_rows.append(
+            _named_hit_out(
+                hit,
+                names,
+                times.get(hit.run_id),
+                sessions_behind=behind.get(hit.id),
+                last=last,
+                change=change,
+                volume=volume,
+                industry=industry,
+                market_cap=market_cap,
+            )
+        )
     return NamedMarketOut(
         as_of=run.as_of if run is not None else None,
         patterns=list(req.get("patterns") or []),
         scope=scope,
         tickers=list(req.get("tickers") or []),
-        hits=[_named_hit_out(hit, names, times.get(hit.run_id)) for hit in narrowed],
+        hits=hit_rows,
         run_id=source.id if source is not None else None,
         status=source.status if source is not None else None,
+        error=_request_error(req),
+        errors=_scan_faults(req.get("errors")),
     )
 
 
@@ -444,9 +613,11 @@ def run_named_scan(body: NamedMarketIn, db: Session = Depends(get_db)) -> NamedM
 def named_patterns(ticker: str, db: Session = Depends(get_db)) -> NamedCheckOut:
     symbol = ticker.strip().upper()
     view, hits, times = _combined_named_hits(db)
+    ticker_run = latest_named_run(db, mode="ticker", ticker=symbol)
+    errors = _scan_faults((ticker_run.request or {}).get("errors") if ticker_run is not None else None)
     result = view.get(symbol)
     if result is None:
-        return NamedCheckOut(ticker=symbol)
+        return NamedCheckOut(ticker=symbol, errors=errors)
     req = result.run.request or {}
     symbol_hits = [hit for hit in hits if hit.ticker == symbol and _pattern_of(hit)]
     anchors = [_anchor_date(hit) for hit in symbol_hits]
@@ -456,6 +627,7 @@ def named_patterns(ticker: str, db: Session = Depends(get_db)) -> NamedCheckOut:
         ticker=symbol,
         as_of=result.run.as_of,
         patterns=list(req.get("patterns") or []),
+        errors=errors,
         matches=[
             NamedMatchOut(
                 pattern=_pattern_of(hit),
@@ -478,6 +650,7 @@ def scan_named_patterns(ticker: str, body: NamedTickerIn, db: Session = Depends(
     patterns = _chosen_patterns(body.patterns)
     try:
         trigger_named_ticker(db, ticker, patterns)
-    except NamedScanFailed:
-        raise HTTPException(500, "scan failed") from None
+    except NamedScanFailed as exc:
+        report(log, "named ticker scan failed ticker=%s error=%s", ticker, exc)
+        raise HTTPException(500, str(exc) or "scan failed") from exc
     return named_patterns(ticker, db)

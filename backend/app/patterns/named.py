@@ -10,9 +10,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date
 
+from app.log import get_logger
 from app.patterns.lookalike import Hit, MethodResult
 from app.patterns.registry import register
 from app.patterns.windows import Window
+
+log = get_logger("finmon.scan")
 
 LOOKBACK = 90
 # Cup and handle is the only longer window. The cup from lip to lip spans at least CUP_MIN_SPAN sessions.
@@ -482,11 +485,25 @@ def score_named(spec: dict, windows: dict[str, Window]) -> MethodResult:
     if pattern not in PATTERNS:
         raise ValueError(pattern)
     ranked: list[tuple[float, str, NamedHit]] = []
+    errors: list[tuple[str, str, str]] = []
     for ticker in sorted(windows):
-        hit = detect(windows[ticker], pattern)
-        if hit is None:
+        try:
+            hit = detect(windows[ticker], pattern)
+        except Exception as exc:
+            message = f"{type(exc).__name__}: {exc}"
+            errors.append((ticker, pattern, message[:300]))
+            log.warning("named scan pattern=%s ticker=%s outcome=error error=%s", pattern, ticker, message)
             continue
+        if hit is None:
+            log.debug("named scan pattern=%s ticker=%s outcome=miss", pattern, ticker)
+            continue
+        log.debug("named scan pattern=%s ticker=%s outcome=hit score=%s state=%s", pattern, ticker, hit.score, hit.state)
         ranked.append((hit.score, ticker, hit))
     ranked.sort(key=lambda item: (-item[0], item[1]))
-    hits = [_as_row(ticker, hit) for _score, ticker, hit in ranked[:HIT_CAP]]
-    return MethodResult(hits=hits, compared_count=len(windows), reference_compared=True)
+    hits = [_as_row(ticker, hit) for _score, ticker, hit in ranked]
+    return MethodResult(
+        hits=hits,
+        compared_count=len(windows),
+        reference_compared=True,
+        errors=tuple(errors),
+    )

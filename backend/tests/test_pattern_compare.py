@@ -245,6 +245,22 @@ def test_telegram_failure_keeps_ok_run(db, monkeypatch):
     assert db.scalars(select(ScanHit).where(ScanHit.run_id == run.id)).all()
 
 
+def test_one_ticker_error_keeps_the_other_lookalikes():
+    class Bad:
+        @property
+        def closes(self):
+            raise RuntimeError("bad bars")
+
+    day = date(2026, 9, 28)
+    closes = [float(i) for i in range(90)]
+    ref = Window(closes=closes, window_start=day, window_end=day)
+    good = Window(closes=list(closes), window_start=day, window_end=day)
+    result = score_lookalike({"reference": "REF", "min_score": 0.85}, {"REF": ref, "GOOD": good, "BAD": Bad()})
+    assert [hit.ticker for hit in result.hits] == ["GOOD"]
+    assert result.errors[0][0] == "BAD"
+    assert "RuntimeError" in result.errors[0][2]
+
+
 def test_messages_are_one_line_when_nothing_matches():
     result = MethodResult(hits=[], compared_count=3, reference_compared=True)
     text = format_scan_message("Name", "REF", AS_OF, result)
