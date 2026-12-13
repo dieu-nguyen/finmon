@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>finmon — Scans · Patterns</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary-fixed": "#e7deff",
+            "on-surface": "#1a1c1c",
+            "surface-variant": "#e2e2e2",
+            "surface-container-high": "#e8e8e8",
+            "surface": "#f9f9f9",
+            "surface-bright": "#f9f9f9",
+            "surface-tint": "#5e43d7",
+            "surface-container-low": "#f3f3f4",
+            "surface-container": "#eeeeee",
+            "error-container": "#ffdad6",
+            "inverse-on-surface": "#f0f1f1",
+            "tertiary": "#004e2d",
+            "on-tertiary": "#ffffff",
+            "secondary-fixed-dim": "#ccc0ec",
+            "on-tertiary-container": "#89e7ad",
+            "on-secondary-container": "#61587d",
+            "outline-variant": "#c9c4d7",
+            "inverse-surface": "#2f3131",
+            "on-primary-fixed": "#1a0063",
+            "primary-fixed": "#e5deff",
+            "inverse-primary": "#c9bfff",
+            "on-primary-container": "#d7ceff",
+            "primary-fixed-dim": "#c9bfff",
+            "on-surface-variant": "#484554",
+            "on-secondary-fixed-variant": "#4a4265",
+            "on-primary-fixed-variant": "#4623bf",
+            "tertiary-fixed": "#98f6bb",
+            "surface-container-highest": "#e2e2e2",
+            "on-secondary-fixed": "#1e1637",
+            "tertiary-container": "#00693e",
+            "on-secondary": "#ffffff",
+            "background": "#f9f9f9",
+            "surface-container-lowest": "#ffffff",
+            "outline": "#797586",
+            "surface-dim": "#dadada",
+            "primary-container": "#5b3fd4",
+            "tertiary-fixed-dim": "#7cd9a0",
+            "secondary": "#62597e",
+            "on-primary": "#ffffff",
+            "secondary-container": "#ddd1fd",
+            "on-error-container": "#93000a",
+            "on-tertiary-fixed-variant": "#00522f",
+            "on-error": "#ffffff",
+            "on-background": "#1a1c1c",
+            "on-tertiary-fixed": "#002110",
+            "primary": "#431ebc",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-md": "0.75rem",
+            "gutter": "0.75rem",
+            "space-lg": "1rem",
+            "space-xl": "1.5rem"
+          },
+          "fontFamily": {
+            "headline-lg": [
+              "IBM Plex Sans"
+            ],
+            "label-md": [
+              "IBM Plex Sans"
+            ],
+            "label-sm": [
+              "IBM Plex Sans"
+            ],
+            "body-md": [
+              "IBM Plex Sans"
+            ],
+            "body-sm": [
+              "IBM Plex Sans"
+            ],
+            "label-lg": [
+              "IBM Plex Sans"
+            ],
+            "body-lg": [
+              "IBM Plex Sans"
+            ],
+            "headline-md": [
+              "IBM Plex Sans"
+            ],
+            "headline-sm": [
+              "IBM Plex Sans"
+            ]
+          },
+          "fontSize": {
+            "headline-lg": [
+              "24px",
+              {
+                "lineHeight": "32px",
+                "fontWeight": "600"
+              }
+            ],
+            "label-md": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "500"
+              }
+            ],
+            "label-sm": [
+              "11px",
+              {
+                "lineHeight": "14px",
+                "fontWeight": "500"
+              }
+            ],
+            "body-md": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "400"
+              }
+            ],
+            "body-sm": [
+              "12px",
+              {
+                "lineHeight": "16px",
+                "fontWeight": "400"
+              }
+            ],
+            "label-lg": [
+              "13px",
+              {
+                "lineHeight": "18px",
+                "fontWeight": "500"
+              }
+            ],
+            "body-lg": [
+              "14px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "400"
+              }
+            ],
+            "headline-md": [
+              "18px",
+              {
+                "lineHeight": "24px",
+                "fontWeight": "600"
+              }
+            ],
+            "headline-sm": [
+              "15px",
+              {
+                "lineHeight": "20px",
+                "fontWeight": "600"
+              }
+            ]
+          }
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-feature-settings: "tnum" 1;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<div class="min-h-screen flex flex-col max-w-[1440px] mx-auto bg-surface border-x border-outline-variant">
+<!-- TopNavBar -->
+<header class="bg-surface border-b border-outline-variant flex justify-between items-center w-full px-6 h-14 shrink-0">
+<div class="flex items-center gap-3">
+<a class="font-headline-md text-headline-md font-bold text-primary tracking-tight" href="#">finmon</a>
+</div>
+<div class="flex items-center gap-3 tabular-nums">
+<span class="font-body-sm text-body-sm text-on-surface-variant">as-of 2026-12-12 14:45</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm font-semibold">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+          ok
+        </span>
+</div>
+</header>
+<!-- Market Strip -->
+<section aria-label="Market overview" class="bg-surface-container-lowest border-b border-outline-variant px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto shrink-0">
+<!-- VN-Index -->
+<div class="flex items-center gap-3 pr-4 border-r border-outline-variant shrink-0">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">VN-Index</div>
+<div class="flex items-baseline gap-2 tabular-nums">
+<span class="font-headline-sm text-headline-sm text-on-surface">1,268.42</span>
+<span class="font-label-md text-label-md text-tertiary">+6.15</span>
+<span class="font-label-md text-label-md text-tertiary">+0.49%</span>
+</div>
+</div>
+<svg aria-hidden="true" class="w-16 h-6 text-tertiary" fill="none" viewbox="0 0 64 24">
+<polyline points="2,18 10,16 18,19 26,13 34,14 42,9 50,11 58,5 62,6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polyline>
+</svg>
+</div>
+<!-- HOSE Breadth -->
+<div class="flex items-center gap-3 pr-4 border-r border-outline-variant shrink-0">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">HOSE breadth</div>
+<div class="flex items-center gap-2 tabular-nums font-body-sm text-body-sm">
+<span class="text-tertiary font-medium">186 up</span>
+<span class="text-error font-medium">142 down</span>
+<span class="text-on-surface-variant">48 flat</span>
+</div>
+</div>
+<div class="w-20 h-2 rounded-full overflow-hidden flex bg-surface-container">
+<div class="bg-tertiary-container h-full" style="width: 49.5%"></div>
+<div class="bg-error h-full" style="width: 37.8%"></div>
+<div class="bg-outline-variant h-full" style="width: 12.7%"></div>
+</div>
+</div>
+<!-- HOSE Value -->
+<div class="flex items-center gap-3 pr-4 border-r border-outline-variant shrink-0">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">HOSE value</div>
+<div class="font-headline-sm text-headline-sm text-on-surface tabular-nums">18.4 tỷ đồng</div>
+</div>
+<div aria-hidden="true" class="flex items-end gap-0.5 h-5">
+<span class="w-1 bg-outline-variant h-2 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-3 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-2.5 rounded-sm"></span>
+<span class="w-1 bg-outline-variant h-4 rounded-sm"></span>
+<span class="w-1 bg-primary-container h-5 rounded-sm"></span>
+</div>
+</div>
+<!-- Industry -->
+<div class="flex items-center gap-3 pr-4 border-r border-outline-variant shrink-0">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Industry</div>
+<div class="font-body-sm text-body-sm text-on-surface tabular-nums">
+<span class="font-semibold">Real estate</span>
+<span class="text-on-surface-variant">22% of 20-session avg vol</span>
+</div>
+</div>
+</div>
+<!-- Session Date -->
+<div class="shrink-0 text-right">
+<div class="font-label-sm text-label-sm text-on-surface-variant">Session date</div>
+<div class="font-body-sm text-body-sm text-on-surface font-medium tabular-nums">2026-12-12</div>
+</div>
+</section>
+<!-- Workspace Body -->
+<div class="flex flex-1 min-h-0">
+<!-- SideNavBar -->
+<aside class="bg-surface border-r border-outline-variant flex flex-col w-56 py-4 px-3 gap-1 shrink-0">
+<div class="px-2.5 pb-3 mb-2 border-b border-outline-variant">
+<div class="font-headline-sm text-headline-sm text-on-surface">Terminal</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Vietnam Market</div>
+</div>
+<nav aria-label="Terminal navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">candlestick_chart</span>
+<span>Market</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">swap_horiz</span>
+<span>Trade</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">notifications</span>
+<span>Alerts</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_graph</span>
+<span>Patterns</span>
+</a>
+<a aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg font-body-md text-body-md bg-primary-fixed/50 text-primary font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">radar</span>
+<span>Scans</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 min-w-0 p-4 flex flex-col gap-3 bg-surface">
+<!-- Main Content Header -->
+<div class="flex items-center justify-between border-b border-outline-variant pb-2">
+<div class="flex items-center gap-6">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Scans</h1>
+<div aria-label="Scan views" class="flex items-center gap-1 bg-surface-container-low p-1 rounded-lg border border-outline-variant" role="tablist">
+<button aria-selected="true" class="px-3 py-1 rounded font-label-lg text-label-lg bg-primary-container text-on-primary transition-colors duration-150" role="tab" type="button">
+                Patterns
+              </button>
+<button aria-selected="false" class="px-3 py-1 rounded font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface transition-colors duration-150" role="tab" type="button">
+                Look-alike
+              </button>
+</div>
+</div>
+</div>
+<!-- Named Patterns Section -->
+<section aria-labelledby="named-patterns-heading" class="flex flex-col gap-2">
+<div class="flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface" id="named-patterns-heading">Named patterns</h2>
+<div class="flex items-center gap-4 font-label-sm text-label-sm text-on-surface-variant">
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary-fixed-dim inline-block"></span>
+                Forming
+              </span>
+<span class="inline-flex items-center gap-1.5">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary-container inline-block"></span>
+                Confirmed
+              </span>
+</div>
+</div>
+<div class="grid grid-cols-12 gap-3">
+<!-- Compact Horizontal Bar Chart -->
+<div class="col-span-7 bg-surface-container-lowest border border-outline-variant rounded-lg p-3 flex flex-col justify-center gap-2.5">
+<!-- Double bottom -->
+<div class="grid grid-cols-12 items-center gap-3">
+<div class="col-span-4 font-body-sm text-body-sm text-on-surface font-medium truncate">Double bottom</div>
+<div class="col-span-7 flex items-center h-5 bg-surface-container-low rounded overflow-hidden">
+<div class="bg-primary-fixed-dim h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary-fixed tabular-nums" style="width: 66.67%" title="Forming: 4">4</div>
+<div class="bg-primary-container h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary tabular-nums" style="width: 33.33%" title="Confirmed: 2">2</div>
+</div>
+<div class="col-span-1 text-right font-label-md text-label-md text-on-surface tabular-nums">6</div>
+</div>
+<!-- Head and shoulders -->
+<div class="grid grid-cols-12 items-center gap-3">
+<div class="col-span-4 font-body-sm text-body-sm text-on-surface font-medium truncate">Head and shoulders</div>
+<div class="col-span-7 flex items-center h-5 bg-surface-container-low rounded overflow-hidden">
+<div class="bg-primary-fixed-dim h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary-fixed tabular-nums" style="width: 16.67%" title="Forming: 1">1</div>
+<div class="bg-primary-container h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary tabular-nums" style="width: 50%" title="Confirmed: 3">3</div>
+</div>
+<div class="col-span-1 text-right font-label-md text-label-md text-on-surface tabular-nums">4</div>
+</div>
+<!-- Bull flag -->
+<div class="grid grid-cols-12 items-center gap-3">
+<div class="col-span-4 font-body-sm text-body-sm text-on-surface font-medium truncate">Bull flag</div>
+<div class="col-span-7 flex items-center h-5 bg-surface-container-low rounded overflow-hidden">
+<div class="bg-primary-fixed-dim h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary-fixed tabular-nums" style="width: 83.33%" title="Forming: 5">5</div>
+<div class="bg-primary-container h-full flex items-center justify-center font-label-sm text-label-sm text-on-primary tabular-nums" style="width: 16.67%" title="Confirmed: 1">1</div>
+</div>
+<div class="col-span-1 text-right font-label-md text-label-md text-on-surface tabular-nums">6</div>
+</div>
+</div>
+<!-- Summary Table -->
+<div class="col-span-5 bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<table class="w-full text-left border-collapse tabular-nums">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2 px-3 font-medium">Pattern</th>
+<th class="py-2 px-3 font-medium text-right">Forming</th>
+<th class="py-2 px-3 font-medium text-right">Confirmed</th>
+<th class="py-2 px-3 font-medium text-right">Total</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm">
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-1.5 px-3 text-on-surface font-medium">Double bottom</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">4</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">2</td>
+<td class="py-1.5 px-3 text-right text-on-surface font-semibold">6</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-1.5 px-3 text-on-surface font-medium">Head and shoulders</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">1</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">3</td>
+<td class="py-1.5 px-3 text-right text-on-surface font-semibold">4</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-1.5 px-3 text-on-surface font-medium">Bull flag</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">5</td>
+<td class="py-1.5 px-3 text-right text-on-surface-variant">1</td>
+<td class="py-1.5 px-3 text-right text-on-surface font-semibold">6</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- Action Bar -->
+<section aria-label="Scan configuration" class="bg-surface-container-lowest border border-outline-variant rounded-lg p-3 flex flex-col gap-2">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-4">
+<!-- Multi-select Patterns -->
+<div class="flex items-center gap-2">
+<span class="font-label-md text-label-md text-on-surface-variant">Patterns</span>
+<div class="flex items-center gap-1.5 px-2 py-1 border border-outline-variant rounded-lg bg-surface">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+                    Double bottom
+                    <button aria-label="Remove Double bottom" class="hover:text-primary" type="button">
+<span class="material-symbols-outlined" style="font-size: 14px;">close</span>
+</button>
+</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">
+                    Bull flag
+                    <button aria-label="Remove Bull flag" class="hover:text-primary" type="button">
+<span class="material-symbols-outlined" style="font-size: 14px;">close</span>
+</button>
+</span>
+</div>
+</div>
+<!-- Multi-select Tickers -->
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant" for="tickers-select">Tickers</label>
+<select class="border border-outline-variant rounded-lg bg-surface-container-lowest px-2.5 py-1 font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-0" id="tickers-select">
+<option selected="">All</option>
+<option>VN30</option>
+<option>HOSE</option>
+<option>HNX</option>
+</select>
+</div>
+</div>
+<button class="px-4 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors duration-150" type="button">
+              Scan
+            </button>
+</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant tabular-nums border-t border-outline-variant pt-1.5">
+            Double bottom, Bull flag · All symbols · as of 2026-12-12
+          </div>
+</section>
+<!-- Filter Bar -->
+<section aria-label="Filter results" class="bg-surface-container-lowest border border-outline-variant rounded-lg p-2.5 flex flex-wrap items-center gap-3">
+<div class="flex items-center gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="filter-pattern">Pattern</label>
+<select class="border border-outline-variant rounded-lg bg-surface-container-lowest px-2.5 py-1 font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-0" id="filter-pattern">
+<option selected="">All patterns</option>
+<option>Double bottom</option>
+<option>Head and shoulders</option>
+<option>Bull flag</option>
+</select>
+</div>
+<div class="flex items-center gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="filter-ticker">Ticker</label>
+<input class="w-24 border border-outline-variant rounded-lg bg-surface-container-lowest px-2.5 py-1 font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:border-primary focus:ring-0" id="filter-ticker" placeholder="e.g. VHM" type="text"/>
+</div>
+<div class="flex items-center gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="filter-state">State</label>
+<select class="border border-outline-variant rounded-lg bg-surface-container-lowest px-2.5 py-1 font-body-sm text-body-sm text-on-surface focus:border-primary focus:ring-0" id="filter-state">
+<option selected="">All</option>
+<option>Confirmed</option>
+<option>Forming</option>
+</select>
+</div>
+<div class="flex items-center gap-1.5">
+<label class="font-label-sm text-label-sm text-on-surface-variant" for="filter-right-edge">Right edge</label>
+<input class="w-20 border border-outline-variant rounded-lg bg-surface-container-lowest px-2.5 py-1 font-body-sm text-body-sm text-on-surface tabular-nums placeholder:text-on-surface-variant focus:border-primary focus:ring-0" id="filter-right-edge" placeholder="0" type="number"/>
+</div>
+<button class="ml-auto px-3 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors duration-150" type="button">
+            Search
+          </button>
+</section>
+<!-- Results Table -->
+<section aria-label="Scan results" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden flex-1 flex flex-col">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse tabular-nums">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2 px-3 font-medium">Ticker</th>
+<th class="py-2 px-3 font-medium">Name</th>
+<th class="py-2 px-3 font-medium text-right">Last</th>
+<th class="py-2 px-3 font-medium text-right">Change</th>
+<th class="py-2 px-3 font-medium text-right">Volume</th>
+<th class="py-2 px-3 font-medium">Industry</th>
+<th class="py-2 px-3 font-medium text-right">Market cap</th>
+<th class="py-2 px-3 font-medium">Pattern</th>
+<th class="py-2 px-3 font-medium">State</th>
+<th class="py-2 px-3 font-medium">Score</th>
+<th class="py-2 px-3 font-medium text-right">Age</th>
+<th class="py-2 px-3 font-medium">As of</th>
+<th class="py-2 px-3 font-medium">Run</th>
+<th class="py-2 px-3 font-medium">Scanned</th>
+<th class="py-2 px-3 font-medium text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm">
+<!-- Row 1: VHM -->
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-2 px-3 font-semibold text-on-surface">VHM</td>
+<td class="py-2 px-3 text-on-surface">Vinhomes</td>
+<td class="py-2 px-3 text-right text-on-surface">42,500</td>
+<td class="py-2 px-3 text-right text-tertiary font-medium">+1.20%</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">3.2 tr</td>
+<td class="py-2 px-3 text-on-surface-variant">Real estate</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">186,000 tỷ</td>
+<td class="py-2 px-3 text-on-surface">Double bottom</td>
+<td class="py-2 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm">Confirmed</span>
+</td>
+<td class="py-2 px-3">
+<div class="flex items-center gap-2">
+<span class="text-on-surface">0.9120</span>
+<div class="w-12 h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="bg-primary-container h-full" style="width: 91.2%"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-3 text-right text-on-surface">2</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-on-surface-variant">14:40</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-right">
+<a class="text-primary font-medium hover:underline" href="#">Chart</a>
+</td>
+</tr>
+<!-- Row 2: HPG -->
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-2 px-3 font-semibold text-on-surface">HPG</td>
+<td class="py-2 px-3 text-on-surface">Hoa Phat</td>
+<td class="py-2 px-3 text-right text-on-surface">26,800</td>
+<td class="py-2 px-3 text-right text-tertiary font-medium">+0.75%</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">18.5 tr</td>
+<td class="py-2 px-3 text-on-surface-variant">Materials</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">171,200 tỷ</td>
+<td class="py-2 px-3 text-on-surface">Bull flag</td>
+<td class="py-2 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-surface-container text-on-surface-variant font-label-sm text-label-sm">Forming</span>
+</td>
+<td class="py-2 px-3">
+<div class="flex items-center gap-2">
+<span class="text-on-surface">0.8740</span>
+<div class="w-12 h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="bg-primary-container h-full" style="width: 87.4%"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-3 text-right text-on-surface">
+<span class="inline-flex items-center gap-1.5">
+<span>11</span>
+<span class="px-1.5 py-0.5 rounded bg-secondary-fixed text-on-secondary-fixed font-label-sm text-label-sm">Past 10</span>
+</span>
+</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-on-surface-variant">14:40</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-right">
+<a class="text-primary font-medium hover:underline" href="#">Chart</a>
+</td>
+</tr>
+<!-- Row 3: FPT -->
+<tr class="hover:bg-surface-container-low/60">
+<td class="py-2 px-3 font-semibold text-on-surface">FPT</td>
+<td class="py-2 px-3 text-on-surface">FPT Corp</td>
+<td class="py-2 px-3 text-right text-on-surface">128,000</td>
+<td class="py-2 px-3 text-right text-tertiary font-medium">+1.05%</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">2.1 tr</td>
+<td class="py-2 px-3 text-on-surface-variant">Technology</td>
+<td class="py-2 px-3 text-right text-on-surface-variant">186,900 tỷ</td>
+<td class="py-2 px-3 text-on-surface">Head and shoulders</td>
+<td class="py-2 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm">Confirmed</span>
+</td>
+<td class="py-2 px-3">
+<div class="flex items-center gap-2">
+<span class="text-on-surface">0.9012</span>
+<div class="w-12 h-1.5 bg-surface-container rounded-full overflow-hidden">
+<div class="bg-primary-container h-full" style="width: 90.12%"></div>
+</div>
+</div>
+</td>
+<td class="py-2 px-3 text-right text-on-surface">4</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-on-surface-variant">14:40</td>
+<td class="py-2 px-3 text-on-surface-variant">2026-12-12</td>
+<td class="py-2 px-3 text-right">
+<a class="text-primary font-medium hover:underline" href="#">Chart</a>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+<!-- Pager -->
+<div class="mt-auto border-t border-outline-variant px-3 py-2 flex items-center justify-between bg-surface-container-lowest">
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">1–3 of 16</span>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant font-label-md text-label-md hover:bg-surface-container transition-colors duration-150" type="button">
+                Previous
+              </button>
+<button class="px-3 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors duration-150" type="button">
+                Next
+              </button>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+</body></html>

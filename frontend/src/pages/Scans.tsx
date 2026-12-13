@@ -519,7 +519,7 @@ export function Scans() {
               aria-label="Pattern"
               value={matchPattern}
               onChange={(event) => setMatchPattern(event.target.value)}
-              style={{ background: "var(--bg)", minWidth: 180 }}
+              style={{ minWidth: 180 }}
             >
               <option value="">All patterns</option>
               {patternChoices.map((item) => (
@@ -535,7 +535,7 @@ export function Scans() {
               aria-label="Ticker"
               value={matchTicker}
               onChange={(event) => setMatchTicker(event.target.value)}
-              style={{ background: "var(--bg)", width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              style={{ width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
             />
           </label>
           <label className="field">
@@ -544,7 +544,7 @@ export function Scans() {
               aria-label="State"
               value={matchState}
               onChange={(event) => setMatchState(event.target.value)}
-              style={{ background: "var(--bg)", minWidth: 140 }}
+              style={{ minWidth: 140 }}
             >
               <option value="all">All</option>
               <option value="forming">Forming</option>
@@ -561,7 +561,7 @@ export function Scans() {
               placeholder="all"
               value={matchRightEdge}
               onChange={(event) => setMatchRightEdge(event.target.value)}
-              style={{ background: "var(--bg)", width: 100, fontFamily: "var(--font-num)" }}
+              style={{ width: 100, fontFamily: "var(--font-num)" }}
             />
           </label>
           <Button type="submit">Search</Button>
@@ -744,7 +744,7 @@ export function Scans() {
                   setForm({ ...form, reference: e.target.value.toUpperCase() });
                 }}
                 required
-                style={{ background: "var(--bg)", width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+                style={{ width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
               />
             </label>
             <Button
@@ -781,15 +781,15 @@ export function Scans() {
             <div className="scan-bar">
               <label className="field">
                 Name
-                <Input aria-label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required style={{ background: "var(--bg)", minWidth: 200 }} />
+                <Input aria-label="Name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required style={{ minWidth: 200 }} />
               </label>
               <label className="field">
                 Minimum score
-                <Input aria-label="Minimum score" value={form.minScore} onChange={(e) => setForm({ ...form, minScore: e.target.value })} style={{ background: "var(--bg)", width: 120, fontFamily: "var(--font-num)", textAlign: "right" }} />
+                <Input aria-label="Minimum score" value={form.minScore} onChange={(e) => setForm({ ...form, minScore: e.target.value })} style={{ width: 120, fontFamily: "var(--font-num)", textAlign: "right" }} />
               </label>
               <label className="field">
                 Top K
-                <Input aria-label="Top K" value={form.topK} onChange={(e) => setForm({ ...form, topK: e.target.value })} style={{ background: "var(--bg)", width: 100, fontFamily: "var(--font-num)", textAlign: "right" }} />
+                <Input aria-label="Top K" value={form.topK} onChange={(e) => setForm({ ...form, topK: e.target.value })} style={{ width: 100, fontFamily: "var(--font-num)", textAlign: "right" }} />
               </label>
               <label className="check-label">
                 <Checkbox checked={form.enabled} onChange={(e) => setForm({ ...form, enabled: e.target.checked })} />
@@ -835,7 +835,7 @@ export function Scans() {
               aria-label="Look-alike ticker"
               value={lookTicker}
               onChange={(event) => setLookTicker(event.target.value)}
-              style={{ background: "var(--bg)", width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              style={{ width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
             />
           </label>
           <label className="field">
@@ -847,7 +847,7 @@ export function Scans() {
               step={1}
               value={lookRightEdge}
               onChange={(event) => setLookRightEdge(event.target.value)}
-              style={{ background: "var(--bg)", width: 100, fontFamily: "var(--font-num)" }}
+              style={{ width: 100, fontFamily: "var(--font-num)" }}
             />
           </label>
           <Button type="submit">Search</Button>

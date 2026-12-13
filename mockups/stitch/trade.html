@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>finmon — Trade</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-tertiary-container": "#89e7ad",
+            "surface-container-lowest": "#ffffff",
+            "surface-bright": "#f9f9f9",
+            "on-surface-variant": "#484554",
+            "on-secondary": "#ffffff",
+            "tertiary-fixed-dim": "#7cd9a0",
+            "error-container": "#ffdad6",
+            "outline-variant": "#c9c4d7",
+            "surface-container": "#eeeeee",
+            "on-surface": "#1a1c1c",
+            "primary-container": "#5b3fd4",
+            "on-background": "#1a1c1c",
+            "primary-fixed-dim": "#c9bfff",
+            "on-error-container": "#93000a",
+            "on-primary-fixed": "#1a0063",
+            "primary": "#431ebc",
+            "on-tertiary": "#ffffff",
+            "secondary-container": "#ddd1fd",
+            "surface-container-highest": "#e2e2e2",
+            "on-tertiary-fixed": "#002110",
+            "inverse-primary": "#c9bfff",
+            "on-secondary-container": "#61587d",
+            "surface-container-high": "#e8e8e8",
+            "on-secondary-fixed": "#1e1637",
+            "inverse-surface": "#2f3131",
+            "surface-container-low": "#f3f3f4",
+            "tertiary-container": "#00693e",
+            "on-primary": "#ffffff",
+            "background": "#f9f9f9",
+            "on-tertiary-fixed-variant": "#00522f",
+            "inverse-on-surface": "#f0f1f1",
+            "error": "#ba1a1a",
+            "secondary": "#62597e",
+            "tertiary-fixed": "#98f6bb",
+            "on-primary-container": "#d7ceff",
+            "secondary-fixed-dim": "#ccc0ec",
+            "surface-variant": "#e2e2e2",
+            "on-secondary-fixed-variant": "#4a4265",
+            "on-primary-fixed-variant": "#4623bf",
+            "surface-dim": "#dadada",
+            "outline": "#797586",
+            "primary-fixed": "#e5deff",
+            "surface": "#f9f9f9",
+            "tertiary": "#004e2d",
+            "on-error": "#ffffff",
+            "secondary-fixed": "#e7deff",
+            "surface-tint": "#5e43d7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem",
+            "space-lg": "1rem",
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem"
+          },
+          "fontFamily": {
+            "label-lg": ["IBM Plex Sans"],
+            "headline-sm": ["IBM Plex Sans"],
+            "body-md": ["IBM Plex Sans"],
+            "label-sm": ["IBM Plex Sans"],
+            "body-lg": ["IBM Plex Sans"],
+            "body-sm": ["IBM Plex Sans"],
+            "headline-md": ["IBM Plex Sans"],
+            "label-md": ["IBM Plex Sans"],
+            "headline-lg": ["IBM Plex Sans"]
+          },
+          "fontSize": {
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-sm": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "body-lg": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "headline-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="bg-surface dark:bg-surface border-b border-outline-variant dark:border-outline-variant docked full-width top-0 z-30 flex justify-between items-center w-full px-6 h-14 shrink-0">
+<div class="flex items-center gap-3">
+<span class="text-xl font-bold font-headline text-primary dark:text-primary tracking-tight">finmon</span>
+</div>
+<div class="flex items-center gap-3 font-body-sm text-body-sm tabular-nums">
+<span class="text-on-surface-variant">as-of 2026-12-12 14:45</span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+        ok
+      </span>
+</div>
+</header>
+<!-- Market Strip -->
+<div class="bg-surface-container-lowest border-b border-outline-variant px-6 py-2 flex items-center justify-between gap-4 overflow-x-auto shrink-0 tabular-nums">
+<!-- VN-Index -->
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="font-label-md text-label-md text-on-surface-variant">VN-Index</span>
+<span class="font-headline-sm text-headline-sm text-on-surface">1,268.42</span>
+<span class="font-label-md text-label-md text-tertiary-container">+6.15 +0.49%</span>
+<svg aria-hidden="true" class="shrink-0" fill="none" height="18" viewbox="0 0 56 18" width="56">
+<polyline points="1,14 9,12 17,13 25,9 33,10 41,6 49,7 55,3" stroke="#00693e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polyline>
+</svg>
+</div>
+<div class="h-4 w-px bg-outline-variant shrink-0"></div>
+<!-- HOSE breadth -->
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="font-label-md text-label-md text-on-surface-variant">HOSE breadth</span>
+<span class="font-body-sm text-body-sm text-tertiary-container">186 up</span>
+<span class="font-body-sm text-body-sm text-error">142 down</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">48 flat</span>
+<div class="w-16 h-2 rounded-full overflow-hidden flex bg-surface-container">
+<div class="bg-tertiary-container h-full" style="width: 49.5%"></div>
+<div class="bg-error h-full" style="width: 37.8%"></div>
+<div class="bg-outline-variant h-full" style="width: 12.7%"></div>
+</div>
+</div>
+<div class="h-4 w-px bg-outline-variant shrink-0"></div>
+<!-- HOSE value -->
+<div class="flex items-center gap-2.5 shrink-0">
+<span class="font-label-md text-label-md text-on-surface-variant">HOSE value</span>
+<span class="font-label-lg text-label-lg text-on-surface">18.4 tỷ đồng</span>
+<div aria-hidden="true" class="flex items-end gap-0.5 h-3.5">
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 45%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 65%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 55%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 80%"></span>
+<span class="w-1 bg-primary-container rounded-t" style="height: 100%"></span>
+</div>
+</div>
+<div class="h-4 w-px bg-outline-variant shrink-0"></div>
+<!-- Industry -->
+<div class="flex items-center gap-2 shrink-0">
+<span class="font-label-md text-label-md text-on-surface-variant">Industry</span>
+<span class="font-label-md text-label-md text-on-surface">Real estate</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">22% of 20-session average volume</span>
+</div>
+<div class="h-4 w-px bg-outline-variant shrink-0"></div>
+<!-- Session date -->
+<div class="flex items-center gap-2 shrink-0">
+<span class="font-label-md text-label-md text-on-surface-variant">Session date</span>
+<span class="font-label-md text-label-md text-on-surface">2026-12-12</span>
+</div>
+</div>
+<!-- Main Shell -->
+<div class="flex flex-1 min-h-0 max-w-[1440px] w-full mx-auto">
+<!-- SideNavBar -->
+<aside class="bg-surface dark:bg-surface border-r border-outline-variant dark:border-outline-variant docked left-0 h-full w-56 flex flex-col py-4 px-3 gap-1 shrink-0 font-body text-sm text-on-surface dark:text-on-surface">
+<div class="px-3 pb-3 mb-1 border-b border-outline-variant">
+<div class="font-headline-sm text-headline-sm text-on-surface">Terminal</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Vietnam Market</div>
+</div>
+<nav aria-label="Terminal navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">candlestick_chart</span>
+<span class="font-label-lg text-label-lg">Market</span>
+</a>
+<a aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-lg bg-primary-fixed/60 text-primary dark:text-primary font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">swap_horiz</span>
+<span class="font-label-lg text-label-lg font-semibold">Trade</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">notifications</span>
+<span class="font-label-lg text-label-lg">Alerts</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">auto_graph</span>
+<span class="font-label-lg text-label-lg">Patterns</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">radar</span>
+<span class="font-label-lg text-label-lg">Scans</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 p-4 flex flex-col gap-3 min-w-0">
+<!-- Main Content Header -->
+<div class="flex items-center justify-between">
+<div class="flex items-baseline gap-2.5">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Trade</h1>
+<span class="font-body-sm text-body-sm text-on-surface-variant">mock · fill at last</span>
+</div>
+<button class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-md text-label-md hover:bg-surface-container transition-colors duration-150" id="resetBtn" type="button">
+          Reset
+        </button>
+</div>
+<!-- Five Stat Cards -->
+<section aria-label="Account summary" class="grid grid-cols-5 gap-3 tabular-nums">
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Cash</span>
+<span class="font-headline-md text-headline-md text-on-surface">842,500,000</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Equity</span>
+<span class="font-headline-md text-headline-md text-on-surface">1,126,400,000</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Unrealized</span>
+<span class="font-headline-md text-headline-md text-tertiary-container">+18,200,000</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Realized</span>
+<span class="font-headline-md text-headline-md text-tertiary-container">+6,400,000</span>
+</div>
+<div class="bg-surface-container-lowest border border-outline-variant rounded-lg px-3.5 py-2.5 flex flex-col gap-1">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Total P&amp;L</span>
+<span class="font-headline-md text-headline-md text-tertiary-container">+24,600,000</span>
+</div>
+</section>
+<!-- Order Row -->
+<section aria-label="Order entry" class="bg-surface-container-lowest border border-outline-variant rounded-lg px-4 py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-4 flex-wrap">
+<!-- Segmented Control: Buy / Sell -->
+<div aria-label="Order side" class="inline-flex rounded-lg border border-outline-variant bg-surface-container-low p-0.5" role="group">
+<button class="side-btn px-3.5 py-1 rounded-md font-label-md text-label-md bg-primary-container text-on-primary transition-colors duration-150" id="sideBuyBtn" type="button">
+              Buy
+            </button>
+<button class="side-btn px-3.5 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" id="sideSellBtn" type="button">
+              Sell
+            </button>
+</div>
+<!-- Ticker Input -->
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant" for="tickerInput">Ticker</label>
+<input class="w-24 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-label-lg text-label-lg uppercase focus:outline-none focus:border-primary-container" id="tickerInput" type="text" value="VHM"/>
+</div>
+<!-- Quantity Input -->
+<div class="flex items-center gap-2">
+<label class="font-label-md text-label-md text-on-surface-variant" for="qtyInput">Qty</label>
+<input class="w-28 px-2.5 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface font-body-md text-body-md tabular-nums text-right focus:outline-none focus:border-primary-container" id="qtyInput" min="100" step="100" type="number" value="100"/>
+</div>
+<!-- Last Price Display -->
+<div class="flex items-center gap-2 tabular-nums">
+<span class="font-label-md text-label-md text-on-surface-variant">Last</span>
+<span class="font-headline-sm text-headline-sm text-on-surface" id="lastPriceDisplay">42,500</span>
+</div>
+</div>
+<button class="px-5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-lg text-label-lg hover:bg-primary transition-colors duration-150" id="fillOrderBtn" type="button">
+          Fill
+        </button>
+</section>
+<!-- Positions Table -->
+<section aria-label="Positions" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-4 py-2.5 border-b border-outline-variant flex items-center justify-between">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Positions</h2>
+<span class="font-label-sm text-label-sm text-on-surface-variant tabular-nums">2 open</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse tabular-nums">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/60 font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2 px-4 font-medium">Ticker</th>
+<th class="py-2 px-4 font-medium">Name</th>
+<th class="py-2 px-4 font-medium text-right">Qty</th>
+<th class="py-2 px-4 font-medium text-right">Avg</th>
+<th class="py-2 px-4 font-medium text-right">Last</th>
+<th class="py-2 px-4 font-medium text-right">Value</th>
+<th class="py-2 px-4 font-medium text-right">P&amp;L</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-md text-body-md">
+<tr class="hover:bg-surface-container-low/50 transition-colors duration-150">
+<td class="py-2.5 px-4 font-label-lg text-label-lg text-on-surface">VHM</td>
+<td class="py-2.5 px-4 text-on-surface-variant">Vinhomes</td>
+<td class="py-2.5 px-4 text-right text-on-surface">200</td>
+<td class="py-2.5 px-4 text-right text-on-surface-variant">41,800</td>
+<td class="py-2.5 px-4 text-right text-on-surface">42,500</td>
+<td class="py-2.5 px-4 text-right text-on-surface">8,500,000</td>
+<td class="py-2.5 px-4 text-right font-label-md text-label-md text-tertiary-container">+140,000</td>
+</tr>
+<tr class="hover:bg-surface-container-low/50 transition-colors duration-150">
+<td class="py-2.5 px-4 font-label-lg text-label-lg text-on-surface">HPG</td>
+<td class="py-2.5 px-4 text-on-surface-variant">Hoa Phat</td>
+<td class="py-2.5 px-4 text-right text-on-surface">500</td>
+<td class="py-2.5 px-4 text-right text-on-surface-variant">27,100</td>
+<td class="py-2.5 px-4 text-right text-on-surface">26,800</td>
+<td class="py-2.5 px-4 text-right text-on-surface">13,400,000</td>
+<td class="py-2.5 px-4 text-right font-label-md text-label-md text-error">-150,000</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Fills Section -->
+<section aria-label="Fills" class="bg-surface-container-lowest border border-outline-variant rounded-lg overflow-hidden">
+<div class="px-4 py-2.5 border-b border-outline-variant flex items-center justify-between gap-4 flex-wrap">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Fills</h2>
+<!-- Toolbar -->
+<div class="flex items-center gap-3 flex-wrap">
+<!-- Range segmented pills -->
+<div aria-label="Date range" class="inline-flex rounded-lg border border-outline-variant bg-surface-container-low p-0.5" role="group">
+<button class="range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm bg-primary-container text-on-primary transition-colors duration-150" type="button">All</button>
+<button class="range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150" type="button">Today</button>
+<button class="range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150" type="button">7d</button>
+<button class="range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150" type="button">30d</button>
+</div>
+<!-- Symbol search input -->
+<div class="relative">
+<input class="w-36 px-2.5 py-1 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface placeholder:text-on-surface-variant font-body-sm text-body-sm focus:outline-none focus:border-primary-container" id="fillsSearch" placeholder="Filter ticker..." type="text"/>
+</div>
+<!-- Result filter pills -->
+<div aria-label="Result filter" class="inline-flex rounded-lg border border-outline-variant bg-surface-container-low p-0.5" role="group">
+<button class="result-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm bg-primary-container text-on-primary transition-colors duration-150" type="button">All</button>
+<button class="result-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150" type="button">Win</button>
+<button class="result-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150" type="button">Lose</button>
+</div>
+</div>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse tabular-nums">
+<thead>
+<tr class="border-b border-outline-variant bg-surface-container-low/60 font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2 px-4 font-medium">Time</th>
+<th class="py-2 px-4 font-medium">Side</th>
+<th class="py-2 px-4 font-medium">Ticker</th>
+<th class="py-2 px-4 font-medium text-right">Qty</th>
+<th class="py-2 px-4 font-medium text-right">Price</th>
+<th class="py-2 px-4 font-medium text-right">Realized</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-md text-body-md" id="fillsTableBody">
+<tr class="fill-row hover:bg-surface-container-low/50 transition-colors duration-150" data-result="neutral" data-ticker="VHM">
+<td class="py-2.5 px-4 text-on-surface-variant">2026-12-12 10:15</td>
+<td class="py-2.5 px-4 font-label-md text-label-md text-tertiary-container">Buy</td>
+<td class="py-2.5 px-4 font-label-lg text-label-lg text-on-surface">VHM</td>
+<td class="py-2.5 px-4 text-right text-on-surface">200</td>
+<td class="py-2.5 px-4 text-right text-on-surface">41,800</td>
+<td class="py-2.5 px-4 text-right text-on-surface-variant">—</td>
+</tr>
+<tr class="fill-row hover:bg-surface-container-low/50 transition-colors duration-150" data-result="win" data-ticker="FPT">
+<td class="py-2.5 px-4 text-on-surface-variant">2026-12-11 14:20</td>
+<td class="py-2.5 px-4 font-label-md text-label-md text-error">Sell</td>
+<td class="py-2.5 px-4 font-label-lg text-label-lg text-on-surface">FPT</td>
+<td class="py-2.5 px-4 text-right text-on-surface">100</td>
+<td class="py-2.5 px-4 text-right text-on-surface">128,000</td>
+<td class="py-2.5 px-4 text-right font-label-md text-label-md text-tertiary-container">+6,400,000</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+<script>
+    (function () {
+      const sideBuyBtn = document.getElementById('sideBuyBtn');
+      const sideSellBtn = document.getElementById('sideSellBtn');
+      let currentSide = 'Buy';
+
+      function setSide(side) {
+        currentSide = side;
+        if (side === 'Buy') {
+          sideBuyBtn.className = 'side-btn px-3.5 py-1 rounded-md font-label-md text-label-md bg-primary-container text-on-primary transition-colors duration-150';
+          sideSellBtn.className = 'side-btn px-3.5 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150';
+        } else {
+          sideSellBtn.className = 'side-btn px-3.5 py-1 rounded-md font-label-md text-label-md bg-primary-container text-on-primary transition-colors duration-150';
+          sideBuyBtn.className = 'side-btn px-3.5 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150';
+        }
+      }
+
+      sideBuyBtn.addEventListener('click', () => setSide('Buy'));
+      sideSellBtn.addEventListener('click', () => setSide('Sell'));
+
+      const rangePills = document.querySelectorAll('.range-pill');
+      rangePills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          rangePills.forEach(p => {
+            p.className = 'range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150';
+          });
+          pill.className = 'range-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm bg-primary-container text-on-primary transition-colors duration-150';
+        });
+      });
+
+      let currentResultFilter = 'All';
+      const resultPills = document.querySelectorAll('.result-pill');
+      const fillsSearch = document.getElementById('fillsSearch');
+
+      function filterFills() {
+        const query = fillsSearch.value.trim().toUpperCase();
+        document.querySelectorAll('.fill-row').forEach(row => {
+          const ticker = row.getAttribute('data-ticker') || '';
+          const result = row.getAttribute('data-result') || 'neutral';
+          const matchesTicker = !query || ticker.includes(query);
+          const matchesResult =
+            currentResultFilter === 'All' ||
+            (currentResultFilter === 'Win' && result === 'win') ||
+            (currentResultFilter === 'Lose' && result === 'lose');
+          row.style.display = matchesTicker && matchesResult ? '' : 'none';
+        });
+      }
+
+      resultPills.forEach(pill => {
+        pill.addEventListener('click', () => {
+          currentResultFilter = pill.textContent.trim();
+          resultPills.forEach(p => {
+            p.className = 'result-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm text-on-surface-variant hover:text-on-surface transition-colors duration-150';
+          });
+          pill.className = 'result-pill px-2.5 py-1 rounded-md font-label-sm text-label-sm bg-primary-container text-on-primary transition-colors duration-150';
+          filterFills();
+        });
+      });
+
+      fillsSearch.addEventListener('input', filterFills);
+
+      document.getElementById('fillOrderBtn').addEventListener('click', () => {
+        const ticker = (document.getElementById('tickerInput').value || 'VHM').trim().toUpperCase();
+        const qty = parseInt(document.getElementById('qtyInput').value, 10) || 100;
+        const price = document.getElementById('lastPriceDisplay').textContent.trim();
+        const tbody = document.getElementById('fillsTableBody');
+        const tr = document.createElement('tr');
+        tr.className = 'fill-row hover:bg-surface-container-low/50 transition-colors duration-150';
+        tr.setAttribute('data-ticker', ticker);
+        tr.setAttribute('data-result', 'neutral');
+        const sideColor = currentSide === 'Buy' ? 'text-tertiary-container' : 'text-error';
+        tr.innerHTML = `
+          <td class="py-2.5 px-4 text-on-surface-variant">2026-12-12 14:45</td>
+          <td class="py-2.5 px-4 font-label-md text-label-md ${sideColor}">${currentSide}</td>
+          <td class="py-2.5 px-4 font-label-lg text-label-lg text-on-surface">${ticker}</td>
+          <td class="py-2.5 px-4 text-right text-on-surface">${qty.toLocaleString()}</td>
+          <td class="py-2.5 px-4 text-right text-on-surface">${price}</td>
+          <td class="py-2.5 px-4 text-right text-on-surface-variant">—</td>
+        `;
+        tbody.prepend(tr);
+        filterFills();
+      });
+
+      document.getElementById('resetBtn').addEventListener('click', () => {
+        document.getElementById('tickerInput').value = 'VHM';
+        document.getElementById('qtyInput').value = '100';
+        setSide('Buy');
+        fillsSearch.value = '';
+        currentResultFilter = 'All';
+        filterFills();
+      });
+    })();
+  </script>
+</body></html>

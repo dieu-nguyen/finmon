@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>finmon — Patterns</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container-high": "#e8e8e8",
+            "on-primary-fixed": "#1a0063",
+            "secondary-fixed-dim": "#ccc0ec",
+            "tertiary-fixed": "#98f6bb",
+            "tertiary-fixed-dim": "#7cd9a0",
+            "on-primary-container": "#d7ceff",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed": "#002110",
+            "primary": "#431ebc",
+            "background": "#f9f9f9",
+            "secondary-container": "#ddd1fd",
+            "on-surface-variant": "#484554",
+            "on-tertiary": "#ffffff",
+            "surface-variant": "#e2e2e2",
+            "on-tertiary-container": "#89e7ad",
+            "tertiary-container": "#00693e",
+            "inverse-primary": "#c9bfff",
+            "on-surface": "#1a1c1c",
+            "surface-container-low": "#f3f3f4",
+            "on-primary-fixed-variant": "#4623bf",
+            "secondary-fixed": "#e7deff",
+            "surface-tint": "#5e43d7",
+            "on-secondary-fixed": "#1e1637",
+            "on-error": "#ffffff",
+            "surface": "#f9f9f9",
+            "error-container": "#ffdad6",
+            "tertiary": "#004e2d",
+            "on-secondary": "#ffffff",
+            "inverse-on-surface": "#f0f1f1",
+            "surface-container-lowest": "#ffffff",
+            "on-error-container": "#93000a",
+            "on-secondary-container": "#61587d",
+            "surface-dim": "#dadada",
+            "outline-variant": "#c9c4d7",
+            "surface-container-highest": "#e2e2e2",
+            "outline": "#797586",
+            "error": "#ba1a1a",
+            "surface-container": "#eeeeee",
+            "on-tertiary-fixed-variant": "#00522f",
+            "secondary": "#62597e",
+            "primary-fixed-dim": "#c9bfff",
+            "on-secondary-fixed-variant": "#4a4265",
+            "primary-fixed": "#e5deff",
+            "primary-container": "#5b3fd4",
+            "on-background": "#1a1c1c",
+            "surface-bright": "#f9f9f9",
+            "inverse-surface": "#2f3131"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-md": "0.75rem",
+            "space-sm": "0.5rem",
+            "space-xl": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "gutter": "0.75rem"
+          },
+          "fontFamily": {
+            "body-md": ["IBM Plex Sans"],
+            "body-sm": ["IBM Plex Sans"],
+            "label-sm": ["IBM Plex Sans"],
+            "headline-sm": ["IBM Plex Sans"],
+            "label-md": ["IBM Plex Sans"],
+            "body-lg": ["IBM Plex Sans"],
+            "label-lg": ["IBM Plex Sans"],
+            "headline-lg": ["IBM Plex Sans"],
+            "headline-md": ["IBM Plex Sans"]
+          },
+          "fontSize": {
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "headline-sm": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-lg": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "headline-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="bg-surface border-b border-outline-variant sticky top-0 z-30">
+<div class="flex justify-between items-center w-full px-6 h-14 max-w-[1440px] mx-auto">
+<div class="flex items-center gap-3">
+<a class="text-xl font-bold font-headline-md text-primary tracking-tight" href="#">finmon</a>
+</div>
+<div class="flex items-center gap-3 font-body-sm text-body-sm tabular-nums">
+<span class="text-on-surface-variant">as-of 2026-12-12 14:45</span>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+          ok
+        </span>
+</div>
+</div>
+</header>
+<!-- Market Strip -->
+<div class="bg-surface-container-lowest border-b border-outline-variant">
+<div class="max-w-[1440px] mx-auto px-6 py-2.5 grid grid-cols-5 gap-4 items-center">
+<!-- VN-Index -->
+<div class="flex items-center justify-between pr-4 border-r border-outline-variant">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">VN-Index</div>
+<div class="flex items-baseline gap-2 tabular-nums">
+<span class="font-headline-sm text-headline-sm text-on-surface">1,268.42</span>
+<span class="font-label-md text-label-md text-tertiary">+6.15 (+0.49%)</span>
+</div>
+</div>
+<svg aria-hidden="true" fill="none" height="24" viewbox="0 0 64 24" width="64">
+<polyline points="2,18 10,16 18,19 26,13 34,14 42,9 50,11 62,4" stroke="#00693e" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polyline>
+</svg>
+</div>
+<!-- HOSE Breadth -->
+<div class="pr-4 border-r border-outline-variant">
+<div class="flex items-center justify-between font-label-sm text-label-sm text-on-surface-variant mb-1">
+<span>HOSE breadth</span>
+<span class="tabular-nums">186 up · 142 dn · 48 fl</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container flex overflow-hidden">
+<div class="bg-tertiary-container h-full" style="width: 49.5%"></div>
+<div class="bg-outline-variant h-full" style="width: 12.8%"></div>
+<div class="bg-error h-full" style="width: 37.7%"></div>
+</div>
+</div>
+<!-- HOSE Value -->
+<div class="flex items-center justify-between pr-4 border-r border-outline-variant">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">HOSE value</div>
+<div class="font-headline-sm text-headline-sm text-on-surface tabular-nums">18.4 tỷ đồng</div>
+</div>
+<svg aria-hidden="true" fill="none" height="22" viewbox="0 0 48 22" width="48">
+<rect fill="#c9c4d7" height="10" rx="1" width="5" x="2" y="12"></rect>
+<rect fill="#c9c4d7" height="13" rx="1" width="5" x="10" y="9"></rect>
+<rect fill="#c9c4d7" height="8" rx="1" width="5" x="18" y="14"></rect>
+<rect fill="#c9c4d7" height="15" rx="1" width="5" x="26" y="7"></rect>
+<rect fill="#c9c4d7" height="12" rx="1" width="5" x="34" y="10"></rect>
+<rect fill="#5b3fd4" height="19" rx="1" width="5" x="42" y="3"></rect>
+</svg>
+</div>
+<!-- Industry Treemap -->
+<div class="pr-4 border-r border-outline-variant">
+<div class="font-label-sm text-label-sm text-on-surface-variant">Industry treemap</div>
+<div class="font-body-sm text-body-sm text-on-surface tabular-nums truncate">
+<span class="font-medium">Real estate</span> 22% of 20-session avg vol
+        </div>
+</div>
+<!-- Session Date -->
+<div class="flex items-center justify-end">
+<div class="text-right">
+<div class="font-label-sm text-label-sm text-on-surface-variant">Session date</div>
+<div class="font-headline-sm text-headline-sm text-on-surface tabular-nums">2026-12-12</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Main Shell -->
+<div class="flex flex-1 max-w-[1440px] w-full mx-auto">
+<!-- SideNavBar -->
+<aside class="bg-surface border-r border-outline-variant w-56 shrink-0 flex flex-col py-4 px-3 gap-1">
+<div class="px-3 pb-3 mb-1 border-b border-outline-variant">
+<div class="font-headline-sm text-headline-sm text-on-surface">Terminal</div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Vietnam Market</div>
+</div>
+<nav aria-label="Terminal navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="candlestick_chart">candlestick_chart</span>
+<span>Market</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="swap_horiz">swap_horiz</span>
+<span>Trade</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="notifications">notifications</span>
+<span>Alerts</span>
+</a>
+<a aria-current="page" class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-body-md text-body-md bg-primary-fixed text-primary font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="auto_graph">auto_graph</span>
+<span>Patterns</span>
+</a>
+<a class="flex items-center gap-2.5 px-3 py-2 rounded-lg font-body-md text-body-md text-on-surface-variant hover:bg-surface-container hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="radar">radar</span>
+<span>Scans</span>
+</a>
+</nav>
+</aside>
+<!-- Main Content -->
+<main class="flex-1 p-6 bg-background">
+<!-- Page Header -->
+<div class="mb-4">
+<h1 class="font-headline-lg text-headline-lg text-on-surface tracking-tight">Patterns</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">
+          Well-known chart shapes. Teaching rank is how often the pattern is taught in standard technical-analysis references.
+        </p>
+</div>
+<!-- Search Bar -->
+<div class="mb-5 max-w-md relative">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full pl-9 pr-3 py-2 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-md text-body-md text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" id="pattern-search" placeholder="Search name or description" type="text"/>
+</div>
+<!-- 2-Column Pattern Grid (3 rows x 2 columns) -->
+<div class="grid grid-cols-2 gap-3" id="pattern-grid">
+<!-- 1. Double bottom -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="Two distinct price lows at roughly the same support level separated by a moderate peak." data-name="Double bottom">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Double bottom schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="16" x2="204" y1="58" y2="58"></line>
+<polyline points="20,16 56,56 106,28 156,56 198,14" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Double bottom</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 100</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Two distinct price lows at roughly the same support level separated by a moderate peak.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Confirmation occurs when price breaks above the intervening peak on expanding volume.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span>Scan</span>
+</button>
+</div>
+</article>
+<!-- 2. Head and shoulders -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="Three consecutive peaks where the middle peak is highest and the two outer peaks are lower." data-name="Head and shoulders">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Head and shoulders schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="24" x2="196" y1="52" y2="52"></line>
+<polyline points="18,62 48,28 74,52 110,12 146,52 172,30 202,64" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Head and shoulders</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 92</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                Three consecutive peaks where the middle peak is highest and the two outer peaks are lower.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Watch for a decisive close below the neckline connecting the two reaction lows.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span>Scan</span>
+</button>
+</div>
+</article>
+<!-- 3. Bull flag -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="A sharp upward pole followed by a compact, downward-sloping consolidation channel." data-name="Bull flag">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Bull flag schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="76" x2="148" y1="18" y2="30"></line>
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="76" x2="148" y1="34" y2="46"></line>
+<polyline points="24,62 76,18 94,35 112,24 130,41 148,30 194,10" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Bull flag</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 80</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                A sharp upward pole followed by a compact, downward-sloping consolidation channel.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Continuation is signaled when price breaks above the upper channel boundary.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span>Scan</span>
+</button>
+</div>
+</article>
+<!-- 4. Cup and handle -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="A rounded U-shaped base followed by a shallow, short-lived pullback near the rim." data-name="Cup and handle">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Cup and handle schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="20" x2="196" y1="22" y2="22"></line>
+<path d="M 24 22 C 42 62, 114 62, 132 22 L 148 34 L 164 22 L 196 10" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></path>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Cup and handle</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 58</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                A rounded U-shaped base followed by a shallow, short-lived pullback near the rim.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Breakout above the handle high marks resumption of the prior uptrend.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">Not available yet</span>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-surface-container text-on-surface-variant font-label-md text-label-md cursor-not-allowed opacity-70" disabled="" type="button">
+<span>Scan</span>
+</button>
+</div>
+</div>
+</article>
+<!-- 5. Ascending triangle -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="A flat horizontal resistance ceiling paired with a rising series of higher lows." data-name="Ascending triangle">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Ascending triangle schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-width="1.5" x1="24" x2="176" y1="22" y2="22"></line>
+<line stroke="#c9c4d7" stroke-width="1.5" x1="24" x2="176" y1="60" y2="22"></line>
+<polyline points="24,58 54,22 76,47 104,22 124,35 148,22 162,25 196,10" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Ascending triangle</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 72</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                A flat horizontal resistance ceiling paired with a rising series of higher lows.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Buyers absorb supply at resistance until price breaks upward through the flat top.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span>Scan</span>
+</button>
+</div>
+</article>
+<!-- 6. Bear flag -->
+<article class="pattern-card bg-surface-container-lowest border border-outline-variant rounded-lg p-4 flex flex-col justify-between gap-3" data-desc="A sharp downward pole followed by a brief, upward-sloping consolidation channel." data-name="Bear flag">
+<div class="flex flex-col gap-3">
+<div class="h-24 w-full bg-surface-container-low rounded border border-outline-variant flex items-center justify-center px-4">
+<svg aria-label="Bear flag schematic" class="w-full h-16" fill="none" viewbox="0 0 220 72">
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="76" x2="148" y1="38" y2="26"></line>
+<line stroke="#c9c4d7" stroke-dasharray="3 3" stroke-width="1" x1="76" x2="148" y1="54" y2="42"></line>
+<polyline points="24,10 76,54 94,35 112,48 130,29 148,42 194,64" stroke="#5b3fd4" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"></polyline>
+</svg>
+</div>
+<div>
+<div class="flex items-center justify-between gap-2">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Bear flag</h2>
+<span class="px-2 py-0.5 rounded bg-primary-fixed text-on-primary-fixed-variant font-label-sm text-label-sm tabular-nums">Rank 76</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">
+                A sharp downward pole followed by a brief, upward-sloping consolidation channel.
+              </p>
+<p class="font-body-sm text-body-sm text-on-surface mt-2">
+<span class="font-semibold">How to read:</span> Breakdown below the lower channel trendline signals continuation of the selloff.
+              </p>
+</div>
+</div>
+<div class="flex items-center justify-between pt-2 border-t border-outline-variant">
+<button aria-pressed="false" class="fav-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface-variant hover:bg-surface-container transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px]" data-icon="star">star</span>
+<span>Favorite</span>
+</button>
+<button class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150" type="button">
+<span>Scan</span>
+</button>
+</div>
+</article>
+</div>
+</main>
+</div>
+<script>
+    (function () {
+      const searchInput = document.getElementById('pattern-search');
+      const cards = document.querySelectorAll('.pattern-card');
+
+      searchInput.addEventListener('input', function () {
+        const query = this.value.trim().toLowerCase();
+        cards.forEach(function (card) {
+          const name = (card.getAttribute('data-name') || '').toLowerCase();
+          const desc = (card.getAttribute('data-desc') || '').toLowerCase();
+          if (!query || name.includes(query) || desc.includes(query)) {
+            card.classList.remove('hidden');
+          } else {
+            card.classList.add('hidden');
+          }
+        });
+      });
+
+      document.querySelectorAll('.fav-btn').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const pressed = this.getAttribute('aria-pressed') === 'true';
+          const icon = this.querySelector('.material-symbols-outlined');
+          this.setAttribute('aria-pressed', String(!pressed));
+          if (!pressed) {
+            this.classList.remove('text-on-surface-variant', 'bg-surface-container-lowest');
+            this.classList.add('text-primary', 'bg-primary-fixed', 'border-primary-fixed-dim');
+            icon.style.fontVariationSettings = "'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 20";
+          } else {
+            this.classList.add('text-on-surface-variant', 'bg-surface-container-lowest');
+            this.classList.remove('text-primary', 'bg-primary-fixed', 'border-primary-fixed-dim');
+            icon.style.fontVariationSettings = "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20";
+          }
+        });
+      });
+    })();
+  </script>
+</body></html>

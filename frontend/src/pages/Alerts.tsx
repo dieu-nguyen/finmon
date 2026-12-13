@@ -46,22 +46,22 @@ export function Alerts() {
         <div className="form-row">
           <label className="field">
             Ticker
-            <Input placeholder="Ticker" aria-label="Ticker" value={ticker} onChange={(e) => setTicker(e.target.value)} style={{ background: "var(--bg)", width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }} />
+            <Input placeholder="Ticker" aria-label="Ticker" value={ticker} onChange={(e) => setTicker(e.target.value)} style={{ width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }} />
           </label>
           <label className="field">
             Condition
-            <Select value={op} onChange={(e) => setOp(e.target.value)} aria-label="Condition" style={{ background: "var(--bg)" }}>
+            <Select value={op} onChange={(e) => setOp(e.target.value)} aria-label="Condition" style={{ background: "var(--bg-elev)" }}>
               <option value="gte">≥</option>
               <option value="lte">≤</option>
             </Select>
           </label>
           <label className="field">
             Price (VND)
-            <Input placeholder="Price (đồng)" aria-label="Price" value={price} onChange={(e) => setPrice(e.target.value)} style={{ background: "var(--bg)", width: 140, fontFamily: "var(--font-num)", textAlign: "right" }} />
+            <Input placeholder="Price (đồng)" aria-label="Price" value={price} onChange={(e) => setPrice(e.target.value)} style={{ width: 140, fontFamily: "var(--font-num)", textAlign: "right" }} />
           </label>
           <label className="field">
             Frequency
-            <Select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Frequency" style={{ background: "var(--bg)" }}>
+            <Select value={mode} onChange={(e) => setMode(e.target.value)} aria-label="Frequency" style={{ background: "var(--bg-elev)" }}>
               <option value="once">once</option>
               <option value="repeat">repeat</option>
             </Select>

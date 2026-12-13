@@ -1,0 +1,500 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>finmon — Market</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "tertiary": "#004e2d",
+            "inverse-primary": "#c9bfff",
+            "primary-container": "#5b3fd4",
+            "surface-tint": "#5e43d7",
+            "tertiary-container": "#00693e",
+            "surface-container-high": "#e8e8e8",
+            "surface-bright": "#f9f9f9",
+            "on-secondary-fixed": "#1e1637",
+            "on-secondary": "#ffffff",
+            "surface-variant": "#e2e2e2",
+            "secondary-fixed": "#e7deff",
+            "on-primary": "#ffffff",
+            "surface-container-low": "#f3f3f4",
+            "inverse-on-surface": "#f0f1f1",
+            "background": "#f9f9f9",
+            "surface-dim": "#dadada",
+            "on-primary-container": "#d7ceff",
+            "outline": "#797586",
+            "secondary": "#62597e",
+            "tertiary-fixed": "#98f6bb",
+            "surface-container-lowest": "#ffffff",
+            "on-secondary-fixed-variant": "#4a4265",
+            "on-primary-fixed-variant": "#4623bf",
+            "on-tertiary-container": "#89e7ad",
+            "outline-variant": "#c9c4d7",
+            "secondary-fixed-dim": "#ccc0ec",
+            "on-error": "#ffffff",
+            "on-error-container": "#93000a",
+            "on-surface-variant": "#484554",
+            "on-secondary-container": "#61587d",
+            "error": "#ba1a1a",
+            "primary-fixed": "#e5deff",
+            "primary": "#431ebc",
+            "on-tertiary-fixed": "#002110",
+            "surface-container": "#eeeeee",
+            "on-background": "#1a1c1c",
+            "tertiary-fixed-dim": "#7cd9a0",
+            "surface-container-highest": "#e2e2e2",
+            "surface": "#f9f9f9",
+            "on-surface": "#1a1c1c",
+            "on-tertiary": "#ffffff",
+            "error-container": "#ffdad6",
+            "primary-fixed-dim": "#c9bfff",
+            "inverse-surface": "#2f3131",
+            "secondary-container": "#ddd1fd",
+            "on-tertiary-fixed-variant": "#00522f",
+            "on-primary-fixed": "#1a0063"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-xl": "1.5rem",
+            "space-md": "0.75rem",
+            "space-lg": "1rem",
+            "margin": "1rem",
+            "space-sm": "0.5rem",
+            "gutter": "0.75rem"
+          },
+          "fontFamily": {
+            "body-md": ["IBM Plex Sans"],
+            "label-lg": ["IBM Plex Sans"],
+            "label-sm": ["IBM Plex Sans"],
+            "label-md": ["IBM Plex Sans"],
+            "body-sm": ["IBM Plex Sans"],
+            "body-lg": ["IBM Plex Sans"],
+            "headline-sm": ["IBM Plex Sans"],
+            "headline-lg": ["IBM Plex Sans"],
+            "headline-md": ["IBM Plex Sans"]
+          },
+          "fontSize": {
+            "body-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-lg": ["13px", { "lineHeight": "18px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "fontWeight": "500" }],
+            "label-md": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-sm": ["12px", { "lineHeight": "16px", "fontWeight": "400" }],
+            "body-lg": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["15px", { "lineHeight": "20px", "fontWeight": "600" }],
+            "headline-lg": ["24px", { "lineHeight": "32px", "fontWeight": "600" }],
+            "headline-md": ["18px", { "lineHeight": "24px", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased min-h-screen flex flex-col">
+<!-- 1440px Desktop Terminal Container -->
+<div class="w-full max-w-[1440px] mx-auto flex flex-col min-h-screen bg-surface-container-lowest border-x border-outline-variant">
+<!-- 1. Header (TopNavBar) -->
+<header class="bg-surface dark:bg-surface docked full-width top-0 border-b border-outline-variant dark:border-outline-variant flex justify-between items-center w-full px-6 h-14 shrink-0">
+<div class="flex items-center gap-3">
+<span class="text-xl font-bold font-headline text-primary dark:text-primary tracking-tight">finmon</span>
+</div>
+<div class="flex items-center gap-3 font-body-sm text-body-sm tabular-nums">
+<span class="text-on-surface-variant">as-of 2026-12-12 14:45</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-tertiary-fixed text-on-tertiary-fixed font-label-sm text-label-sm">ok</span>
+</div>
+</header>
+<!-- 2. Market Strip -->
+<section aria-label="Market summary" class="bg-surface-container-lowest border-b border-outline-variant px-6 py-2.5 flex items-center justify-between gap-6 shrink-0 overflow-x-auto">
+<div class="flex items-center gap-6 divide-x divide-outline-variant">
+<!-- VN-Index -->
+<div class="flex items-center gap-3 pr-2">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">VN-Index</div>
+<div class="flex items-baseline gap-2 tabular-nums">
+<span class="font-headline-sm text-headline-sm text-on-surface">1,268.42</span>
+<span class="font-label-md text-label-md text-tertiary">+6.15</span>
+<span class="font-label-md text-label-md text-tertiary">+0.49%</span>
+</div>
+</div>
+<svg aria-hidden="true" class="shrink-0" fill="none" height="24" viewbox="0 0 64 24" width="64">
+<polyline points="2,18 10,16 18,19 26,13 34,14 42,9 50,11 58,5 62,6" stroke="#004e2d" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"></polyline>
+</svg>
+</div>
+<!-- HOSE breadth -->
+<div class="flex items-center gap-3 pl-6">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">HOSE breadth</div>
+<div class="flex items-center gap-2 font-label-md text-label-md tabular-nums">
+<span class="text-tertiary">186 up</span>
+<span class="text-error">142 down</span>
+<span class="text-on-surface-variant">48 flat</span>
+</div>
+</div>
+<div aria-hidden="true" class="w-20 h-2 rounded-full overflow-hidden flex bg-surface-container shrink-0">
+<div class="bg-tertiary h-full" style="width: 49.5%"></div>
+<div class="bg-error h-full" style="width: 37.8%"></div>
+<div class="bg-outline h-full" style="width: 12.7%"></div>
+</div>
+</div>
+<!-- HOSE value -->
+<div class="flex items-center gap-3 pl-6">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">HOSE value</div>
+<div class="font-headline-sm text-headline-sm text-on-surface tabular-nums">18.4 tỷ đồng</div>
+</div>
+<div aria-hidden="true" class="flex items-end gap-0.5 h-5 shrink-0">
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 45%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 60%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 40%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 75%"></span>
+<span class="w-1 bg-primary-fixed-dim rounded-t" style="height: 65%"></span>
+<span class="w-1 bg-primary-container rounded-t" style="height: 90%"></span>
+</div>
+</div>
+<!-- Industry -->
+<div class="flex items-center gap-3 pl-6">
+<div>
+<div class="font-label-sm text-label-sm text-on-surface-variant">Industry</div>
+<div class="flex items-baseline gap-1.5">
+<span class="font-label-lg text-label-lg text-on-surface">Real estate</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">22% of 20-session average volume</span>
+</div>
+</div>
+<div aria-hidden="true" class="grid grid-cols-3 grid-rows-2 gap-0.5 w-10 h-6 shrink-0">
+<div class="col-span-2 row-span-2 bg-primary-container rounded-sm"></div>
+<div class="bg-tertiary rounded-sm"></div>
+<div class="bg-secondary-fixed-dim rounded-sm"></div>
+</div>
+</div>
+</div>
+<!-- Session date -->
+<div class="text-right shrink-0">
+<div class="font-label-sm text-label-sm text-on-surface-variant">Session date</div>
+<div class="font-label-lg text-label-lg text-on-surface tabular-nums">2026-12-12</div>
+</div>
+</section>
+<!-- Body Shell: Left Sidebar + Main Content -->
+<div class="flex flex-1 min-h-0">
+<!-- 3. Left Sidebar (SideNavBar) -->
+<aside class="bg-surface dark:bg-surface border-r border-outline-variant dark:border-outline-variant flex flex-col w-56 py-4 px-3 gap-1 shrink-0">
+<div class="px-2.5 pb-3 mb-1 border-b border-outline-variant">
+<div class="font-headline-sm text-headline-sm text-on-surface">Terminal</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Vietnam Market</div>
+</div>
+<nav aria-label="Terminal navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg bg-primary-fixed/50 text-primary dark:text-primary font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="candlestick_chart" style="font-variation-settings: 'FILL' 1;">candlestick_chart</span>
+<span class="font-body-md text-body-md">Market</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="swap_horiz">swap_horiz</span>
+<span class="font-body-md text-body-md">Trade</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="notifications">notifications</span>
+<span class="font-body-md text-body-md">Alerts</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="auto_graph">auto_graph</span>
+<span class="font-body-md text-body-md">Patterns</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-on-surface-variant dark:text-on-surface-variant hover:bg-surface-container dark:hover:bg-surface-container hover:text-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="radar">radar</span>
+<span class="font-body-md text-body-md">Scans</span>
+</a>
+</nav>
+</aside>
+<!-- 4. Main Content Area -->
+<main class="flex-1 flex flex-col min-w-0 p-4 gap-3 bg-surface-container-lowest">
+<!-- Title + Segmented Control -->
+<div class="flex items-center justify-between gap-4">
+<h1 class="font-headline-lg text-headline-lg text-on-surface">Market</h1>
+<div aria-label="Asset class" class="inline-flex items-center p-0.5 rounded-lg bg-surface-container border border-outline-variant" role="tablist">
+<button aria-selected="true" class="segment-btn px-3 py-1 rounded-md font-label-md text-label-md bg-primary-container text-on-primary transition-colors duration-150" role="tab" type="button">Stocks</button>
+<button aria-selected="false" class="segment-btn px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" role="tab" type="button">Funds</button>
+<button aria-selected="false" class="segment-btn px-3 py-1 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors duration-150" role="tab" type="button">Indices</button>
+</div>
+</div>
+<!-- Toolbar Row -->
+<div class="flex items-center justify-between gap-4 flex-wrap">
+<!-- Board Filter Chips -->
+<div aria-label="Board filter" class="flex items-center gap-1.5" role="group">
+<button class="board-chip px-3 py-1 rounded-lg font-label-md text-label-md bg-primary-container text-on-primary transition-colors duration-150" data-board="All" type="button">All</button>
+<button class="board-chip px-3 py-1 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors duration-150" data-board="HOSE" type="button">HOSE</button>
+<button class="board-chip px-3 py-1 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors duration-150" data-board="HNX" type="button">HNX</button>
+<button class="board-chip px-3 py-1 rounded-lg font-label-md text-label-md bg-surface-container-lowest text-on-surface-variant border border-outline-variant hover:bg-surface-container transition-colors duration-150" data-board="UPCOM" type="button">UPCOM</button>
+</div>
+<!-- Search + Watchlist Checkbox -->
+<div class="flex items-center gap-4">
+<div class="relative w-64">
+<span class="material-symbols-outlined text-on-surface-variant absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full pl-8 pr-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary" id="ticker-search" placeholder="Search ticker or name" type="text"/>
+</div>
+<label class="inline-flex items-center gap-2 cursor-pointer select-none">
+<input class="rounded border-outline-variant text-primary-container focus:ring-primary-container" id="watchlist-toggle" type="checkbox"/>
+<span class="font-label-md text-label-md text-on-surface">Watchlist</span>
+</label>
+</div>
+</div>
+<!-- 5. Sticky-head Data Table -->
+<div class="border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest flex-1 flex flex-col">
+<div class="overflow-x-auto flex-1">
+<table class="w-full border-collapse text-left">
+<thead class="sticky top-0 bg-surface-container-low border-b border-outline-variant z-10">
+<tr class="font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-2.5 px-3 font-medium">Ticker</th>
+<th class="py-2.5 px-3 font-medium">Name</th>
+<th class="py-2.5 px-3 font-medium">Board</th>
+<th class="py-2.5 px-3 font-medium text-right">Last</th>
+<th class="py-2.5 px-3 font-medium text-right">Change</th>
+<th class="py-2.5 px-3 font-medium text-right">Volume</th>
+<th class="py-2.5 px-3 font-medium">Industry</th>
+<th class="py-2.5 px-3 font-medium text-right">Market cap</th>
+<th class="py-2.5 px-3 font-medium text-center w-10">
+<span class="sr-only">Pin</span>
+</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-md text-body-md" id="market-table-body">
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Vinhomes" data-pinned="true" data-ticker="VHM">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">VHM</td>
+<td class="py-2.5 px-3 text-on-surface">Vinhomes</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">42,500</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-tertiary font-medium">+1.20%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">3.2 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Real estate</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">186,000 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Unpin VHM" class="pin-btn text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin" style="font-variation-settings: 'FILL' 1;">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Vingroup" data-pinned="false" data-ticker="VIC">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">VIC</td>
+<td class="py-2.5 px-3 text-on-surface">Vingroup</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">41,200</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-error font-medium">-0.48%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">2.8 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Real estate</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">157,400 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin VIC" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Hoa Phat" data-pinned="false" data-ticker="HPG">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">HPG</td>
+<td class="py-2.5 px-3 text-on-surface">Hoa Phat</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">26,800</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-tertiary font-medium">+0.75%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">18.5 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Materials</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">171,200 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin HPG" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="FPT Corp" data-pinned="false" data-ticker="FPT">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">FPT</td>
+<td class="py-2.5 px-3 text-on-surface">FPT Corp</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">128,000</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-tertiary font-medium">+1.05%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">2.1 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Technology</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">186,900 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin FPT" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Vinamilk" data-pinned="false" data-ticker="VNM">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">VNM</td>
+<td class="py-2.5 px-3 text-on-surface">Vinamilk</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">64,300</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-error font-medium">-0.15%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">1.4 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Consumer Staples</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">134,300 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin VNM" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Mobile World" data-pinned="false" data-ticker="MWG">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">MWG</td>
+<td class="py-2.5 px-3 text-on-surface">Mobile World</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">62,100</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-tertiary font-medium">+0.32%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">3.6 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Consumer Discretionary</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">90,800 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin MWG" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="Sacombank" data-pinned="false" data-ticker="STB">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">STB</td>
+<td class="py-2.5 px-3 text-on-surface">Sacombank</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">31,400</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-tertiary font-medium">+2.10%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">14.2 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Financials</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">59,200 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin STB" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors duration-100" data-board="HOSE" data-name="SSI Securities" data-pinned="false" data-ticker="SSI">
+<td class="py-2.5 px-3 font-semibold text-on-surface uppercase">SSI</td>
+<td class="py-2.5 px-3 text-on-surface">SSI Securities</td>
+<td class="py-2.5 px-3"><span class="inline-flex items-center px-2 py-0.5 rounded bg-surface-container text-on-surface-variant font-label-sm text-label-sm">HOSE</span></td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">34,800</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-error font-medium">-0.60%</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">9.7 tr</td>
+<td class="py-2.5 px-3 text-on-surface-variant">Financials</td>
+<td class="py-2.5 px-3 text-right tabular-nums text-on-surface">68,400 tỷ</td>
+<td class="py-2.5 px-3 text-center">
+<button aria-label="Pin SSI" class="pin-btn text-on-surface-variant hover:text-primary" type="button">
+<span class="material-symbols-outlined" data-icon="push_pin">push_pin</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- 6. Pager Footer -->
+<footer class="flex items-center justify-between pt-1 shrink-0">
+<div class="font-body-sm text-body-sm text-on-surface-variant tabular-nums">1–50 of 412</div>
+<div class="flex items-center gap-2">
+<button class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-outline cursor-not-allowed opacity-60" disabled="" type="button">Previous</button>
+<button class="px-3 py-1.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface hover:bg-surface-container transition-colors duration-150" type="button">Next</button>
+</div>
+</footer>
+</main>
+</div>
+</div>
+<script>
+    (function () {
+      const segmentBtns = document.querySelectorAll('.segment-btn');
+      segmentBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          segmentBtns.forEach(b => {
+            b.classList.remove('bg-primary-container', 'text-on-primary');
+            b.classList.add('text-on-surface-variant');
+            b.setAttribute('aria-selected', 'false');
+          });
+          btn.classList.add('bg-primary-container', 'text-on-primary');
+          btn.classList.remove('text-on-surface-variant');
+          btn.setAttribute('aria-selected', 'true');
+        });
+      });
+
+      let activeBoard = 'All';
+      const boardChips = document.querySelectorAll('.board-chip');
+      const searchInput = document.getElementById('ticker-search');
+      const watchlistToggle = document.getElementById('watchlist-toggle');
+      const rows = document.querySelectorAll('#market-table-body tr');
+
+      function filterTable() {
+        const query = searchInput.value.trim().toLowerCase();
+        const watchlistOnly = watchlistToggle.checked;
+
+        rows.forEach(row => {
+          const ticker = row.dataset.ticker.toLowerCase();
+          const name = row.dataset.name.toLowerCase();
+          const board = row.dataset.board;
+          const pinned = row.dataset.pinned === 'true';
+
+          const matchesBoard = activeBoard === 'All' || board === activeBoard;
+          const matchesQuery = !query || ticker.includes(query) || name.includes(query);
+          const matchesWatchlist = !watchlistOnly || pinned;
+
+          row.style.display = (matchesBoard && matchesQuery && matchesWatchlist) ? '' : 'none';
+        });
+      }
+
+      boardChips.forEach(chip => {
+        chip.addEventListener('click', () => {
+          activeBoard = chip.dataset.board;
+          boardChips.forEach(c => {
+            c.classList.remove('bg-primary-container', 'text-on-primary');
+            c.classList.add('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+          });
+          chip.classList.add('bg-primary-container', 'text-on-primary');
+          chip.classList.remove('bg-surface-container-lowest', 'text-on-surface-variant', 'border', 'border-outline-variant');
+          filterTable();
+        });
+      });
+
+      searchInput.addEventListener('input', filterTable);
+      watchlistToggle.addEventListener('change', filterTable);
+
+      document.querySelectorAll('.pin-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const row = btn.closest('tr');
+          const isPinned = row.dataset.pinned === 'true';
+          row.dataset.pinned = String(!isPinned);
+          const icon = btn.querySelector('.material-symbols-outlined');
+          if (!isPinned) {
+            btn.classList.add('text-primary');
+            btn.classList.remove('text-on-surface-variant');
+            icon.style.fontVariationSettings = "'FILL' 1";
+          } else {
+            btn.classList.remove('text-primary');
+            btn.classList.add('text-on-surface-variant');
+            icon.style.fontVariationSettings = "'FILL' 0";
+          }
+          filterTable();
+        });
+      });
+    })();
+  </script>
+</body></html>

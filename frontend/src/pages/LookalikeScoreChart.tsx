@@ -3,7 +3,7 @@ import ReactECharts from "echarts-for-react";
 import { useMemo } from "react";
 import type { LookalikeScore } from "./namedSummary";
 
-const SCORE = "#6ea8fe";
+const SCORE = "#5b3fd4";
 
 function cssVar(name: string, fallback: string): string {
   if (typeof document === "undefined") return fallback;
@@ -11,12 +11,12 @@ function cssVar(name: string, fallback: string): string {
 }
 
 export function lookalikeScoreOption(rows: readonly LookalikeScore[]): EChartsOption {
-  const background = cssVar("--bg", "#0e1116");
-  const text = cssVar("--text", "#e6edf3");
-  const muted = cssVar("--text-muted", "#8b9bb4");
-  const faint = cssVar("--text-faint", "#5c6b82");
-  const border = cssVar("--border", "#2a3340");
-  const elev = cssVar("--bg-elev", "#161b22");
+  const background = cssVar("--bg", "#f9f9f9");
+  const text = cssVar("--text", "#1a1c1c");
+  const muted = cssVar("--text-muted", "#484554");
+  const faint = cssVar("--text-faint", "#797586");
+  const border = cssVar("--border", "#c9c4d7");
+  const elev = cssVar("--bg-elev", "#ffffff");
   return {
     backgroundColor: background,
     animation: false,

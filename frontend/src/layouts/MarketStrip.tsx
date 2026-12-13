@@ -36,7 +36,7 @@ function versusAverage(values: number[]): { text: string; tone: "up" | "down" | 
 const SERIES_H = 36;
 const AREA_W = 200;
 const AREA_H = 52;
-const AREA_FILLS = ["#3d8bfd", "#3dd68c", "#f5a524", "#e25c5c", "#a78bfa", "#2dd4bf", "#f472b6", "#94a3b8"];
+const AREA_FILLS = ["#c9bfff", "#98f6bb", "#f3d48a", "#ffdad6", "#ddd1fd", "#7cd9a0", "#e5deff", "#e2e2e2"];
 
 export function industryRects(
   items: { name: string; volume: number }[],

@@ -24,7 +24,7 @@ type SavedHit = {
   scannedAt?: string | null;
 };
 
-const SIDE_TABS = ["Company", "Note", "Alert", "Trade", "Scan"];
+const SIDE_TABS = ["Company", "Note", "Alert", "Scan"];
 const patternOptions = patternMenuOptions();
 
 function rankMatches(rows: NamedMatch[]): NamedMatch[] {
@@ -453,6 +453,7 @@ export function SymbolPage() {
       </div>
       {err ? <Banner kind="error">{err}</Banner> : null}
       <div className="symbol-split">
+        <div className="symbol-main">
         <div className="chart-frame">
           {barsTicker === t && bars.length === 0 && barsWindow === windowKey ? (
             <EmptyState text={`No daily bars for ${t}`} />
@@ -478,6 +479,8 @@ export function SymbolPage() {
               onBarSize={setBarSize}
             />
           )}
+        </div>
+        <SymbolTrade ticker={t} last={last} />
         </div>
         <aside className="rail">
           <Tabs stretch tabs={SIDE_TABS} value={tab} onChange={setTab} />
@@ -530,7 +533,6 @@ export function SymbolPage() {
                 <Button type="submit">Add alert</Button>
               </form>
             ) : null}
-            {tab === "Trade" ? <SymbolTrade ticker={t} last={last} /> : null}
             {tab === "Scan" ? (
               <div className="scan-panel" aria-label="Named patterns">
                 <MultiSelect

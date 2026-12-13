@@ -188,7 +188,7 @@ export function Trade() {
               aria-label="Ticker"
               value={ticker}
               onChange={(e) => setTicker(e.target.value.toUpperCase())}
-              style={{ background: "var(--bg)", width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              style={{ width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
             />
           </label>
           <label className="field">
@@ -198,7 +198,7 @@ export function Trade() {
               aria-label="Quantity"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
-              style={{ background: "var(--bg)", width: 120, fontFamily: "var(--font-num)", textAlign: "right" }}
+              style={{ width: 120, fontFamily: "var(--font-num)", textAlign: "right" }}
             />
           </label>
           <div className="fill-last">{last != null ? <>Last {formatDong(last)}</> : <span>Last —</span>}</div>
@@ -262,7 +262,7 @@ export function Trade() {
               aria-label="Symbol"
               value={symbol}
               onChange={(e) => setSymbol(e.target.value.toUpperCase())}
-              style={{ background: "var(--bg)", width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              style={{ width: 120, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
             />
             <Segmented
               label="Result"
