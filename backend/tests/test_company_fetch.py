@@ -76,15 +76,28 @@ def test_one_failed_part_keeps_the_others(monkeypatch):
     assert payload["ratios"][0]["roe"] == 0.2
 
 
-def test_profile_returns_before_statements_and_caches_once(db, engine, monkeypatch):
+def test_profile_returns_while_statements_load_and_is_kept(db, engine, monkeypatch):
+    from datetime import datetime, timezone
+
+    stored_at = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    db.add(
+        CompanyCache(
+            ticker="VCB",
+            payload={
+                "ticker": "VCB",
+                "profile": [{"organ_name": "Vietcombank", "sector": "Banks"}],
+                "profile_at": stored_at.isoformat(),
+            },
+            fetched_at=stored_at.replace(tzinfo=None),
+        )
+    )
+    db.commit()
     release = threading.Event()
     income_started = threading.Event()
     calls: list[str] = []
 
-    def start(self, ticker):
+    def start_statements(self, ticker):
         calls.append(ticker)
-        profile: Future = Future()
-        profile.set_result([{"organ_name": "Vietcombank"}])
 
         def income():
             income_started.set()
@@ -100,7 +113,6 @@ def test_profile_returns_before_statements_and_caches_once(db, engine, monkeypat
         ratio.set_result([])
         return CompanyLoad(
             {
-                "profile": profile,
                 "income": company_router_executor().submit(income),
                 "balance": balance,
                 "cashflow": cashflow,
@@ -108,7 +120,7 @@ def test_profile_returns_before_statements_and_caches_once(db, engine, monkeypat
             }
         )
 
-    monkeypatch.setattr(VnstockClient, "start", start)
+    monkeypatch.setattr(VnstockClient, "start_statements", start_statements)
     Session = sessionmaker(bind=engine)
     results: dict[str, dict] = {}
 
@@ -120,13 +132,14 @@ def test_profile_returns_before_statements_and_caches_once(db, engine, monkeypat
             session.close()
 
     profile_thread = threading.Thread(target=run, args=("profile", company_router.company_profile))
-    statements_thread = threading.Thread(target=run, args=("statements", company_router.company_statements))
     profile_thread.start()
-    statements_thread.start()
-
-    assert income_started.wait(2)
     profile_thread.join(2)
     assert results["profile"]["profile"][0]["organ_name"] == "Vietcombank"
+    assert calls == []
+
+    statements_thread = threading.Thread(target=run, args=("statements", company_router.company_statements))
+    statements_thread.start()
+    assert income_started.wait(2)
     assert "statements" not in results
     assert calls == ["VCB"]
 
@@ -141,12 +154,14 @@ def test_profile_returns_before_statements_and_caches_once(db, engine, monkeypat
     finally:
         session.close()
     assert cached["profile"][0]["organ_name"] == "Vietcombank"
+    assert cached["profile"][0]["sector"] == "Banks"
     assert cached["statements"]["income"][0]["item_id"] == "net_sales"
     assert calls == ["VCB"]
     row = db.get(CompanyCache, "VCB")
     db.refresh(row)
     assert row is not None
     assert row.payload["ratios"] == []
+    assert row.payload["profile_at"] == stored_at.isoformat()
 
 
 def company_router_executor():
@@ -176,7 +191,7 @@ def test_fresh_cache_skips_vnstock(client, db, monkeypatch):
     def boom(self, ticker):
         raise AssertionError("vnstock")
 
-    monkeypatch.setattr(VnstockClient, "start", boom)
+    monkeypatch.setattr(VnstockClient, "start_statements", boom)
     profile = client.get("/api/symbols/VCB/company/profile")
     statements = client.get("/api/symbols/VCB/company/statements")
     full = client.get("/api/symbols/VCB/company")

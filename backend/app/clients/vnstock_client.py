@@ -50,6 +50,8 @@ class CompanyLoad:
         return value
 
     def profile(self) -> Any:
+        if "profile" not in self._futures:
+            return {}
         return self._part("profile")
 
     def statements(self) -> dict[str, Any]:
@@ -177,10 +179,24 @@ class VnstockClient:
             lambda: self._stock(ticker, vnstock_cls).finance.ratio(period="year").to_dict(orient="records"),
         )
 
+    def overview(self, ticker: str) -> Any:
+        vnstock_cls = self._ensure_vnstock()
+        return self._profile(ticker, vnstock_cls)
+
     def start(self, ticker: str) -> CompanyLoad:
         vnstock_cls = self._ensure_vnstock()
         futures = {
             "profile": _EXECUTOR.submit(self._profile, ticker, vnstock_cls),
+            "income": _EXECUTOR.submit(self._income, ticker, vnstock_cls),
+            "balance": _EXECUTOR.submit(self._balance, ticker, vnstock_cls),
+            "cashflow": _EXECUTOR.submit(self._cashflow, ticker, vnstock_cls),
+            "ratio": _EXECUTOR.submit(self._ratio, ticker, vnstock_cls),
+        }
+        return CompanyLoad(futures)
+
+    def start_statements(self, ticker: str) -> CompanyLoad:
+        vnstock_cls = self._ensure_vnstock()
+        futures = {
             "income": _EXECUTOR.submit(self._income, ticker, vnstock_cls),
             "balance": _EXECUTOR.submit(self._balance, ticker, vnstock_cls),
             "cashflow": _EXECUTOR.submit(self._cashflow, ticker, vnstock_cls),
