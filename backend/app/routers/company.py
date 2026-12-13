@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import threading
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 from typing import NoReturn
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.clients.vnstock_client import CompanyLoad, VnstockClient
+from app.company_cache import save_statements, statements_fresh
 from app.config import get_settings
 from app.db import get_db
 from app.log import get_logger, report
@@ -25,20 +26,13 @@ def _now() -> datetime:
     return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
-def _fresh(db: Session, ticker: str, now: datetime) -> dict | None:
-    row = db.get(CompanyCache, ticker)
-    if row is not None and now - row.fetched_at < timedelta(hours=24):
-        return row.payload
-    return None
-
-
-def begin_company_load(ticker: str) -> CompanyLoad:
-    """Start the vnstock reads once per ticker until the 24h cache is written."""
+def begin_statements_load(ticker: str) -> CompanyLoad:
+    """Start the statement reads once per ticker until the 24h cache is written."""
     with _loads_guard:
         current = _loads.get(ticker)
         if current is not None and not current.stored:
             return current
-        load = VnstockClient(get_settings()).start(ticker)
+        load = VnstockClient(get_settings()).start_statements(ticker)
         _loads[ticker] = load
         return load
 
@@ -46,17 +40,10 @@ def begin_company_load(ticker: str) -> CompanyLoad:
 def _store(db: Session, ticker: str, load: CompanyLoad, now: datetime) -> None:
     if load.stored or not load.ready():
         return
-    payload = load.payload(ticker)
     with load.store_lock:
         if load.stored:
             return
-        row = db.get(CompanyCache, ticker)
-        if row is None:
-            db.add(CompanyCache(ticker=ticker, payload=payload, fetched_at=now))
-        else:
-            row.payload = payload
-            row.fetched_at = now
-        db.commit()
+        save_statements(db, ticker, load.statements(), load.ratios(), now)
         load.stored = True
     with _loads_guard:
         if _loads.get(ticker) is load:
@@ -72,43 +59,44 @@ def _fail(ticker: str, part: str, exc: Exception) -> NoReturn:
     raise _unavailable() from exc
 
 
+def _row(db: Session, ticker: str) -> CompanyCache | None:
+    return db.get(CompanyCache, ticker)
+
+
+def _payload(row: CompanyCache | None) -> dict:
+    if row is None or not isinstance(row.payload, dict):
+        return {}
+    return row.payload
+
+
 @router.get("/symbols/{ticker}/company/profile")
 def company_profile(ticker: str, db: Session = Depends(get_db)) -> dict:
+    """Stored overview. The profile job fills this. Opening the page does not refetch it."""
     ticker = ticker.upper()
-    now = _now()
-    cached = _fresh(db, ticker, now)
-    if cached is not None:
-        return {
-            "ticker": cached.get("ticker", ticker),
-            "profile": cached.get("profile", {}),
-            "fetched_at": cached.get("fetched_at"),
-        }
-    try:
-        load = begin_company_load(ticker)
-        profile = load.profile()
-    except Exception as exc:
-        _fail(ticker, "profile", exc)
-    _store(db, ticker, load, now)
-    body: dict = {"ticker": ticker, "profile": profile}
-    if load.stored:
-        body["fetched_at"] = load.payload(ticker).get("fetched_at")
-    return body
+    payload = _payload(_row(db, ticker))
+    return {
+        "ticker": payload.get("ticker", ticker),
+        "profile": payload.get("profile", {}),
+        "fetched_at": payload.get("profile_at") or payload.get("fetched_at"),
+    }
 
 
 @router.get("/symbols/{ticker}/company/statements")
 def company_statements(ticker: str, db: Session = Depends(get_db)) -> dict:
     ticker = ticker.upper()
     now = _now()
-    cached = _fresh(db, ticker, now)
-    if cached is not None:
+    row = _row(db, ticker)
+    payload = _payload(row)
+    fetched_at = row.fetched_at if row is not None else None
+    if row is not None and statements_fresh(payload, fetched_at, now):
         return {
-            "ticker": cached.get("ticker", ticker),
-            "statements": cached.get("statements", {}),
-            "ratios": cached.get("ratios", {}),
-            "fetched_at": cached.get("fetched_at"),
+            "ticker": payload.get("ticker", ticker),
+            "statements": payload.get("statements", {}),
+            "ratios": payload.get("ratios", {}),
+            "fetched_at": payload.get("statements_at") or payload.get("fetched_at"),
         }
     try:
-        load = begin_company_load(ticker)
+        load = begin_statements_load(ticker)
         statements = load.statements()
         ratios = load.ratios()
     except Exception as exc:
@@ -116,21 +104,16 @@ def company_statements(ticker: str, db: Session = Depends(get_db)) -> dict:
     _store(db, ticker, load, now)
     body: dict = {"ticker": ticker, "statements": statements, "ratios": ratios}
     if load.stored:
-        body["fetched_at"] = load.payload(ticker).get("fetched_at")
+        stored = _payload(_row(db, ticker))
+        body["fetched_at"] = stored.get("statements_at") or stored.get("fetched_at")
     return body
 
 
 @router.get("/symbols/{ticker}/company")
 def company(ticker: str, db: Session = Depends(get_db)) -> dict:
     ticker = ticker.upper()
-    now = _now()
-    cached = _fresh(db, ticker, now)
-    if cached is not None:
-        return cached
-    try:
-        load = begin_company_load(ticker)
-        payload = load.payload(ticker)
-    except Exception as exc:
-        _fail(ticker, "company", exc)
-    _store(db, ticker, load, now)
-    return payload
+    company_statements(ticker, db)
+    payload = _payload(_row(db, ticker))
+    if payload:
+        return payload
+    return {"ticker": ticker, "profile": {}, "statements": {}, "ratios": {}}

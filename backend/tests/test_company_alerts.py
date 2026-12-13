@@ -14,7 +14,7 @@ def test_company_failure_does_not_break_bars(client, db, monkeypatch):
     def boom(self, ticker: str):
         raise RuntimeError("down")
 
-    monkeypatch.setattr(vnstock_client.VnstockClient, "start", boom)
+    monkeypatch.setattr(vnstock_client.VnstockClient, "start_statements", boom)
     from datetime import date
 
     from app.models import DailyBar, Symbol
@@ -39,8 +39,8 @@ def test_company_failure_does_not_break_bars(client, db, monkeypatch):
     assert fail.status_code == 503
     assert fail.json()["detail"]["error"] == "unavailable"
     profile = client.get("/api/symbols/VCB/company/profile")
-    assert profile.status_code == 503
-    assert profile.json()["detail"]["error"] == "unavailable"
+    assert profile.status_code == 200
+    assert profile.json()["profile"] == {}
 
 
 def test_evaluate_marks_fired(db):

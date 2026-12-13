@@ -16,11 +16,11 @@ log = get_logger("finmon.quotes")
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 
 
-def write_watermark(db: Session, job: str, status: str, message: str = "") -> None:
-    row = db.scalar(select(IngestWatermark).where(IngestWatermark.job == job, IngestWatermark.source == "dnse"))
+def write_watermark(db: Session, job: str, status: str, message: str = "", *, source: str = "dnse") -> None:
+    row = db.scalar(select(IngestWatermark).where(IngestWatermark.job == job, IngestWatermark.source == source))
     now = datetime.now(timezone.utc).replace(tzinfo=None)
     if row is None:
-        row = IngestWatermark(source="dnse", job=job, as_of=now, status=status, message=message)
+        row = IngestWatermark(source=source, job=job, as_of=now, status=status, message=message)
         db.add(row)
     else:
         row.as_of = now
