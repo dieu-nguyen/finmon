@@ -186,6 +186,48 @@ def test_missing_vnstock_is_fatal(db, monkeypatch):
     assert mark.status == "error"
 
 
+def test_rate_limit_waits_and_retries_the_same_ticker(db):
+    db.add(_symbol("VCB"))
+    db.commit()
+    clock = {"t": 0.0}
+
+    class Once:
+        def __init__(self):
+            self.calls = 0
+
+        def overview(self, ticker: str):
+            self.calls += 1
+            if self.calls == 1:
+                raise SystemExit("Rate limit exceeded. Chờ 5 giây để tiếp tục. Process terminated.")
+            return [{"sector": "Banks", "symbol": ticker}]
+
+    def sleep(seconds):
+        clock["t"] += seconds
+
+    source = Once()
+    assert run_once(db, Settings(), source, now=NOW, sleep_fn=sleep, catalog_wait_s=0, gap_s=0) == 0
+    assert source.calls == 2
+    assert clock["t"] == 5
+    row = db.get(CompanyCache, "VCB")
+    db.refresh(row)
+    assert row.payload["profile"][0]["symbol"] == "VCB"
+
+
+def test_startup_paces_under_the_community_cap(db, monkeypatch):
+    monkeypatch.setattr("app.jobs.company_profile._calls_per_minute", lambda _settings: ("free", 45))
+    db.add_all([_symbol("AAA"), _symbol("BBB")])
+    db.commit()
+    clock = {"t": 0.0}
+    source = Overviews()
+
+    def sleep(seconds):
+        clock["t"] += seconds
+
+    assert run_once(db, Settings(), source, now=NOW, sleep_fn=sleep, catalog_wait_s=0, gap_s=1) == 0
+    assert source.calls == ["AAA", "BBB"]
+    assert abs(clock["t"] - (60 / 45)) < 0.05
+
+
 def test_follow_sleeps_a_week(monkeypatch):
     calls = []
     start = datetime(2026, 12, 13, 21, 0, tzinfo=timezone.utc)
