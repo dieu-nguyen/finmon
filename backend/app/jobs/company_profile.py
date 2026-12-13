@@ -8,8 +8,10 @@ OHLC. Each call is company.overview() only. Statements already in the row stay.
 from __future__ import annotations
 
 import argparse
+import re
 import signal
 import sys
+import time
 from datetime import datetime, timezone
 from zoneinfo import ZoneInfo
 
@@ -32,7 +34,10 @@ SOURCE = "vnstock"
 JOB = "company_profile"
 HOSE_TYPES = ("stock", "etf")
 CATALOG_WAIT_S = 90.0
-OVERVIEW_GAP_S = 1.1
+# Positive gap turns on tier pacing. Tests pass 0 so they do not sleep.
+OVERVIEW_GAP_S = 1.0
+PACE_FRACTION = 0.75
+_WAIT_SECONDS = re.compile(r"Chờ\s+(\d+)\s+giây")
 EXIT_OK = 0
 EXIT_LOCK = 2
 EXIT_FATAL = 3
@@ -83,6 +88,55 @@ def _pause(seconds: float, sleep_fn, stop_fn) -> bool:
         sleep_fn(step)
         remaining -= step
     return not stop_fn()
+
+
+class MinutePace:
+    """Space overview calls under a share of vnstock's per-minute cap."""
+
+    def __init__(self, per_minute: int, now_fn=None) -> None:
+        self.interval = 60 / max(per_minute, 1)
+        self._now = now_fn or time.monotonic
+        self._next: float | None = None
+
+    def wait(self, sleep_fn, stop_fn) -> bool:
+        """False means the process was asked to stop."""
+        now = self._now()
+        if self._next is None:
+            self._next = now
+        delay = self._next - now
+        if delay > 0 and not _pause(delay, sleep_fn, stop_fn):
+            return False
+        self._next = max(self._next, self._now()) + self.interval
+        return True
+
+
+def _calls_per_minute(settings: Settings) -> tuple[str, int]:
+    """Community is 60/min, guest is 20/min. Stay at three quarters of that."""
+    tier = "free" if settings.vnstock_api_key else "guest"
+    limit = 60 if tier == "free" else 20
+    try:
+        from vnai.beam.auth import authenticator
+
+        detected = authenticator.get_tier()
+        if detected:
+            tier = detected
+        raw = authenticator.get_limits(tier).get("min")
+        if raw:
+            limit = int(raw)
+    except Exception:
+        pass
+    return tier, max(int(limit * PACE_FRACTION), 1)
+
+
+def _rate_limit_wait(exc: BaseException) -> float | None:
+    """Seconds to wait, or None when this is not vnstock's rate-limit exit."""
+    text = str(getattr(exc, "code", exc))
+    if "rate limit" not in text.lower():
+        return None
+    match = _WAIT_SECONDS.search(text)
+    if match:
+        return max(float(match.group(1)), 1.0)
+    return 60.0
 
 
 def _hose_tickers(db: Session) -> list[str]:
@@ -182,29 +236,53 @@ def run_once(
             return EXIT_OK
         moment = _naive_utc(now)
         due, skipped = _due_split(db, tickers, moment)
-        for index, ticker in enumerate(due):
+        pace = None
+        if gap_s > 0 and due:
+            tier, per_minute = _calls_per_minute(settings)
+            pace = MinutePace(per_minute)
+            log.info("company profile pace tier=%s calls=%s/min", tier, per_minute)
+        index = 0
+        while index < len(due):
             if stop_fn():
                 break
-            if index > 0 and gap_s > 0 and not _pause(gap_s, sleep_fn, stop_fn):
+            if pace is not None and not pace.wait(sleep_fn, stop_fn):
                 break
+            ticker = due[index]
             current = ticker
             try:
                 overview = source.overview(ticker)
+            except SystemExit as exc:
+                delay = _rate_limit_wait(exc)
+                if delay is None:
+                    raise
+                log.warning("company profile ticker=%s outcome=limited wait=%ss", ticker, int(delay))
+                if not _pause(delay, sleep_fn, stop_fn):
+                    break
+                continue
             except Exception as exc:
+                delay = _rate_limit_wait(exc)
+                if delay is not None:
+                    log.warning("company profile ticker=%s outcome=limited wait=%ss", ticker, int(delay))
+                    if not _pause(delay, sleep_fn, stop_fn):
+                        break
+                    continue
                 errors += 1
                 log.warning(
                     "company profile ticker=%s outcome=error reason=%s",
                     ticker,
                     type(exc).__name__,
                 )
+                index += 1
                 continue
             if not overview_present(overview):
                 errors += 1
                 log.warning("company profile ticker=%s outcome=empty", ticker)
+                index += 1
                 continue
             save_profile(db, ticker, overview, moment)
             refreshed += 1
             log.info("company profile ticker=%s outcome=refreshed", ticker)
+            index += 1
         stopped = stop_fn()
         message = f"refreshed={refreshed} skipped={skipped} error={errors}"
         if stopped:
