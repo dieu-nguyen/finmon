@@ -26,7 +26,10 @@ export function AppShell() {
   return (
     <div className="app">
       <header className="app-header">
-        <img className="wordmark" src={logo} alt="finmon" />
+        <div className="brand">
+          <img className="brand-mark" src={logo} alt="" />
+          <strong className="wordmark">finmon</strong>
+        </div>
         <div className="header-meta">
           <AsOf time={asOf} />
           <span className={`status-pill ${kind}`}>
