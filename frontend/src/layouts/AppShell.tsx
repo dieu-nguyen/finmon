@@ -4,6 +4,7 @@ import { AsOf } from "../design-system";
 import { NavIcon } from "../design-system/icons";
 import { api, type Health } from "../api";
 import { MarketStrip } from "./MarketStrip";
+import logo from "../assets/logo.png";
 
 const NAV: { to: string; label: string; icon: "market" | "trade" | "alerts" | "patterns" | "scans" }[] = [
   { to: "/market", label: "Market", icon: "market" },
@@ -25,7 +26,7 @@ export function AppShell() {
   return (
     <div className="app">
       <header className="app-header">
-        <strong className="wordmark">finmon</strong>
+        <img className="wordmark" src={logo} alt="finmon" />
         <div className="header-meta">
           <AsOf time={asOf} />
           <span className={`status-pill ${kind}`}>
