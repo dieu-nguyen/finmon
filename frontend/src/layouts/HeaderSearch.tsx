@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type SymbolRow } from "../api";
-import { Input } from "../design-system";
 
 export function HeaderSearch() {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SymbolRow[]>([]);
   const [open, setOpen] = useState(false);
   const nav = useNavigate();
-  const root = useRef<HTMLDivElement>(null);
+  const root = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
     const query = q.trim();
@@ -53,20 +52,35 @@ export function HeaderSearch() {
     nav(`/symbol/${ticker}`);
   }
 
+  function lookUp(event: FormEvent) {
+    event.preventDefault();
+    if (hits[0]) {
+      go(hits[0].ticker);
+      return;
+    }
+    const query = q.trim();
+    if (/^[A-Za-z0-9]{2,10}$/.test(query)) go(query.toUpperCase());
+  }
+
   return (
-    <div className="header-search" ref={root}>
-      <Input
+    <form className="header-search" ref={root} onSubmit={lookUp}>
+      <input
         className="header-search-input"
-        placeholder="Search ticker or name"
+        placeholder="VCB, SSI, VHM"
         aria-label="Find a ticker"
         value={q}
         role="searchbox"
         onChange={(event) => setQ(event.target.value)}
         onKeyDown={(event) => {
           if (event.key === "Escape") setOpen(false);
-          if (event.key === "Enter" && hits[0]) go(hits[0].ticker);
         }}
       />
+      <button type="submit" className="header-search-go" aria-label="Look up">
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true">
+          <circle cx="7" cy="7" r="4.2" />
+          <path d="M10.2 10.2 13.2 13.2" />
+        </svg>
+      </button>
       {open ? (
         <ul className="header-search-list" role="listbox" aria-label="Symbols">
           {hits.length === 0 ? (
@@ -83,6 +97,6 @@ export function HeaderSearch() {
           )}
         </ul>
       ) : null}
-    </div>
+    </form>
   );
 }

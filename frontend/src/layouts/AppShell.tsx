@@ -19,15 +19,15 @@ export function AppShell() {
     <div className="app">
       <header className="app-header">
         <div className="brand">
-          <img className="brand-mark" src={logo} alt="" />
-          <strong className="wordmark">finmon</strong>
+          <img className="brand-mark" src={logo} alt="finmon" />
         </div>
         <IndexTape summary={summary} failed={failed} />
-        <SessionMark asOf={summary?.as_of ?? null} />
         <div className="header-side">
+          <SessionMark asOf={summary?.as_of ?? null} />
           <button type="button" className="user-placeholder" aria-label="Account">
             <UserIcon />
           </button>
+          <span className="header-rule" aria-hidden="true" />
           <HeaderSearch />
         </div>
       </header>

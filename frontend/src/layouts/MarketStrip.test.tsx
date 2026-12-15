@@ -75,6 +75,8 @@ describe("market strip", () => {
     expect(screen.getByTestId("strip-industry")).toHaveTextContent("Banks");
     expect(screen.getByTestId("strip-industry")).toHaveTextContent("70%");
     expect(screen.getByTestId("strip-industry")).toHaveTextContent("7-session avg");
+    expect(screen.getByTestId("strip-industry-bar").querySelector(".share")).toHaveStyle({ width: "70%" });
+    expect(screen.getByTestId("strip-industry-bar").querySelector(".rest")).toHaveStyle({ width: "30%" });
     expect(screen.queryByTestId("strip-industry-areas")).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/foreign|coming soon/i);
     expect(screen.getByTestId("strip-index-line")).toBeInTheDocument();
@@ -91,7 +93,15 @@ describe("market strip", () => {
     expect(main?.contains(screen.getByTestId("strip-breadth"))).toBe(false);
     const account = screen.getByRole("button", { name: "Account" });
     const find = screen.getByRole("searchbox", { name: "Find a ticker" });
-    expect(account.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const rule = document.querySelector(".header-rule");
+    expect(rule).not.toBeNull();
+    expect(find).toHaveAttribute("placeholder", "VCB, SSI, VHM");
+    expect(screen.getByRole("button", { name: "Look up" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "finmon" })).toBeInTheDocument();
+    expect(screen.queryByText("finmon")).not.toBeInTheDocument();
+    expect(screen.getByTestId("session-phase").compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(account.compareDocumentPosition(rule!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rule!.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Market" }));
     expect(await screen.findByRole("heading", { name: "Market" })).toBeInTheDocument();
     expect(screen.queryByTestId("market-strip")).not.toBeInTheDocument();

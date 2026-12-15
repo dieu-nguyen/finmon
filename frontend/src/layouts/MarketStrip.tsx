@@ -147,6 +147,10 @@ export function IndexTape({ summary, failed }: { summary: MarketSummary | null; 
                   {new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 0 }).format((top.volume / industryTotal) * 100)}% ·{" "}
                   {summary?.industry_sessions}-session avg
                 </span>
+                <span className="strip-split" data-testid="strip-industry-bar" aria-hidden="true">
+                  <span className="share" style={{ width: `${(top.volume / industryTotal) * 100}%` }} />
+                  <span className="rest" style={{ width: `${((industryTotal - top.volume) / industryTotal) * 100}%` }} />
+                </span>
               </>
             ) : (
               <span className="strip-close">—</span>
