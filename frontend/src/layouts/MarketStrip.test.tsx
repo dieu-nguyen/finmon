@@ -119,12 +119,16 @@ describe("market strip", () => {
       "Alert",
       "Pattern",
     ]);
-    fireEvent.click(screen.getByRole("button", { name: "Close navigation" }));
-    expect(document.querySelector(".nav")).toBeNull();
-    expect(document.querySelector(".app-body")).toHaveClass("nav-closed");
-    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    const toggle = screen.getByRole("button", { name: "Collapse navigation" });
+    expect(toggle.closest(".nav")).not.toBeNull();
+    expect(document.querySelector(".app-header .nav-toggle")).toBeNull();
+    fireEvent.click(toggle);
     expect(document.querySelector(".nav")).not.toBeNull();
-    expect(document.querySelector(".app-body")).not.toHaveClass("nav-closed");
+    expect(document.querySelector(".app-body")).toHaveClass("nav-collapsed");
+    expect(screen.getByRole("link", { name: "Scan" })).toBeInTheDocument();
+    expect(document.querySelector(".app-header .nav-toggle")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
+    expect(document.querySelector(".app-body")).not.toHaveClass("nav-collapsed");
   });
 
   it("keeps the page when the summary fails and aborts on unmount", async () => {

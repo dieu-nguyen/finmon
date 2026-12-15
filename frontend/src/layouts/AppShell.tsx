@@ -20,11 +20,6 @@ export function AppShell() {
   return (
     <div className="app">
       <header className="app-header">
-        {navOpen ? null : (
-          <button type="button" className="nav-toggle" aria-label="Open navigation" onClick={() => setNavOpen(true)}>
-            <PanelIcon direction="right" />
-          </button>
-        )}
         <div className="brand">
           <img className="brand-mark" src={logo} alt="finmon" />
         </div>
@@ -38,26 +33,29 @@ export function AppShell() {
           </button>
         </div>
       </header>
-      <div className={navOpen ? "app-body" : "app-body nav-closed"}>
-        {navOpen ? (
-          <nav className="nav">
-            <div className="nav-tools">
-              <button type="button" className="nav-toggle" aria-label="Close navigation" onClick={() => setNavOpen(false)}>
-                <PanelIcon direction="left" />
-              </button>
-            </div>
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                className={({ isActive }) => (isActive || (item.to === "/market" && path.startsWith("/symbol")) ? "nav-link active" : "nav-link")}
-              >
-                <NavIcon name={item.icon} />
-                {item.label}
-              </NavLink>
-            ))}
-          </nav>
-        ) : null}
+      <div className={navOpen ? "app-body" : "app-body nav-collapsed"}>
+        <nav className="nav">
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={navOpen}
+            aria-label={navOpen ? "Collapse navigation" : "Expand navigation"}
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            <PanelIcon direction={navOpen ? "left" : "right"} />
+          </button>
+          {NAV.map((item) => (
+            <NavLink
+              key={item.to}
+              to={item.to}
+              title={item.label}
+              className={({ isActive }) => (isActive || (item.to === "/market" && path.startsWith("/symbol")) ? "nav-link active" : "nav-link")}
+            >
+              <NavIcon name={item.icon} />
+              <span className="nav-label">{item.label}</span>
+            </NavLink>
+          ))}
+        </nav>
         <main className="shell-main">
           <Outlet />
         </main>
