@@ -81,7 +81,7 @@ function place(series: Record<string, unknown>[], x: number, y: number): DailySe
   return series.map((item) => ({ ...item, xAxisIndex: x, yAxisIndex: y })) as DailySeries[];
 }
 
-const PRICE_PANE = 480;
+const PRICE_PANE = 384;
 const VOLUME_PANE = 88;
 const OSC_PANE = 128;
 const PANE_GAP = 10;
