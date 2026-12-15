@@ -239,7 +239,7 @@ def test_vn30_change_is_the_same_session_as_the_index(client, db):
     assert body["vn30"]["close"] == 1310.00
     assert body["vn30"]["change"] == 10.00
     assert body["vn30"]["change_pct"] == round(1_000 / 130_000 * 100, 2)
-    assert body["vn30"]["closes"] == []
+    assert body["vn30"]["closes"] == [900.0, 1300.0, 1310.0]
 
     for row in db.scalars(select(DailyBar).where(DailyBar.ticker == "VN30", DailyBar.date == days[-1])):
         db.delete(row)
@@ -247,3 +247,4 @@ def test_vn30_change_is_the_same_session_as_the_index(client, db):
     missing = client.get("/api/market/summary").json()
     assert missing["vn30"]["close"] is None
     assert missing["vn30"]["change"] is None
+    assert missing["vn30"]["closes"] == [900.0, 1300.0]

@@ -53,8 +53,12 @@ def _move(last: int, previous: int | None) -> tuple[float | None, float | None]:
     return change, pct
 
 
-def _index_on(db: Session, ticker: str, day: date, previous: date | None) -> MarketIndexOut:
-    wanted = [day] if previous is None else [previous, day]
+def _index_series(db: Session, ticker: str, days: list[date], previous: date | None) -> MarketIndexOut:
+    if not days:
+        return MarketIndexOut()
+    wanted = list(days)
+    if previous is not None and previous not in wanted:
+        wanted = [previous, *wanted]
     rows = db.execute(
         select(DailyBar.date, DailyBar.close).where(
             DailyBar.ticker == ticker,
@@ -63,11 +67,12 @@ def _index_on(db: Session, ticker: str, day: date, previous: date | None) -> Mar
         )
     ).all()
     by_day = {_as_date(row.date): int(row.close) for row in rows}
-    last = by_day.get(day)
+    closes = [_points(by_day[day]) for day in days if day in by_day]
+    last = by_day.get(days[-1])
     if last is None:
-        return MarketIndexOut()
+        return MarketIndexOut(closes=closes)
     change, pct = _move(last, by_day.get(previous) if previous is not None else None)
-    return MarketIndexOut(close=_points(last), change=change, change_pct=pct)
+    return MarketIndexOut(close=_points(last), change=change, change_pct=pct, closes=closes)
 
 
 def _dates(dates: list[date]):
@@ -213,7 +218,7 @@ def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
             change_pct=change_pct,
             closes=[_points(close) for _day, close in window],
         ),
-        vn30=_index_on(db, VN30, last_day, previous_day),
+        vn30=_index_series(db, VN30, [day for day, _close in window], previous_day),
         days=days,
         industry_sessions=min(INDUSTRY_SESSIONS, len(window)),
         industries=_industries(db, [day for day, _close in window[-INDUSTRY_SESSIONS:]]),

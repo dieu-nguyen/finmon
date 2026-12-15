@@ -3,36 +3,15 @@ import { Link } from "react-router-dom";
 import { api, type MarketIndex, type MarketSummary } from "../api";
 import { sessionPhase } from "./session";
 
-const TY = 1_000_000_000;
 const SERIES_H = 22;
 
 export function formatPoints(n: number): string {
   return new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
 }
 
-/** `daily_bar.value` is the DNSE OHLC integer, stored with no price scale. tỷ đồng is that sum / 1e9. */
-export function formatTurnover(dong: number): string {
-  const ty = dong / TY;
-  const abs = Math.abs(ty);
-  const digits = abs >= 100 ? 0 : abs >= 10 ? 1 : 2;
-  const formatted = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(ty);
-  return `${formatted} tỷ`;
-}
-
 function formatPercent(n: number): string {
   const sign = n > 0 ? "+" : "";
   return `${sign}${new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}%`;
-}
-
-function versusAverage(values: number[]): { text: string; tone: "up" | "down" | "flat" } | null {
-  if (values.length === 0) return null;
-  const latest = values[values.length - 1];
-  const average = values.reduce((sum, value) => sum + value, 0) / values.length;
-  if (average === 0) return null;
-  const pct = ((latest - average) / average) * 100;
-  if (Math.abs(pct) < 0.05) return { text: "at the average", tone: "flat" };
-  const formatted = new Intl.NumberFormat("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }).format(Math.abs(pct));
-  return pct > 0 ? { text: `${formatted}% above average`, tone: "up" } : { text: `${formatted}% below average`, tone: "down" };
 }
 
 function toneOf(change: number | null): "up" | "down" | "flat" {
@@ -44,7 +23,7 @@ function seriesWidth(count: number): number {
   return Math.max(120, count * 6);
 }
 
-function Line({ values }: { values: number[] }) {
+function Line({ values, testId }: { values: number[]; testId: string }) {
   if (values.length < 2) return null;
   const width = seriesWidth(values.length);
   const height = SERIES_H;
@@ -59,7 +38,7 @@ function Line({ values }: { values: number[] }) {
     })
     .join(" ");
   return (
-    <svg className="tape-line" data-testid="strip-index-line" viewBox={`0 0 ${width} ${height}`} width="100%" height={height} preserveAspectRatio="none" aria-hidden="true">
+    <svg className="tape-line" data-testid={testId} viewBox={`0 0 ${width} ${height}`} width="100%" height={height} preserveAspectRatio="none" aria-hidden="true">
       <polyline points={points} fill="none" stroke="currentColor" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
     </svg>
   );
@@ -75,13 +54,11 @@ function Quote({
   label,
   ticker,
   quote,
-  spark,
   testId,
 }: {
   label: string;
   ticker: string;
   quote: MarketIndex | undefined;
-  spark?: boolean;
   testId: string;
 }) {
   const tone = toneOf(quote?.change ?? null);
@@ -92,7 +69,7 @@ function Quote({
         <span className="strip-close">{quote?.close == null ? "—" : formatPoints(quote.close)}</span>
         <span className="strip-change">{moveText(quote)}</span>
       </span>
-      {spark ? <Line values={quote?.closes ?? []} /> : null}
+      <Line values={quote?.closes ?? []} testId={`${testId}-line`} />
     </Link>
   );
 }
@@ -125,46 +102,22 @@ export function useMarketSummary(): { summary: MarketSummary | null; failed: boo
   return { summary, failed };
 }
 
-export function IndexTape({ summary }: { summary: MarketSummary | null }) {
-  return (
-    <div className="tape">
-      <Quote label="VN-Index" ticker="VNINDEX" quote={summary?.index} spark testId="strip-index" />
-      <Quote label="VN30" ticker="VN30" quote={summary?.vn30} testId="strip-vn30" />
-    </div>
-  );
-}
-
-export function SessionMark({ asOf, now = new Date() }: { asOf: string | null; now?: Date }) {
-  const phase = sessionPhase(now);
-  return (
-    <div className="session-mark">
-      <span className={`session-phase ${phase.toLowerCase()}`} data-testid="session-phase">
-        {phase}
-      </span>
-      <span className="session-date" data-testid="session-date">
-        {asOf ?? "—"}
-      </span>
-    </div>
-  );
-}
-
-export function MarketStrip({ summary, failed }: { summary: MarketSummary | null; failed: boolean }) {
+export function IndexTape({ summary, failed }: { summary: MarketSummary | null; failed: boolean }) {
   const latest = summary && summary.days.length > 0 ? summary.days[summary.days.length - 1] : null;
-  const values = summary?.days.map((day) => day.value) ?? [];
-  const valueMissing = summary != null && summary.days.length > 0 && values.every((value) => value === 0);
-  const versus = valueMissing ? null : versusAverage(values);
   const board = latest ? latest.up + latest.down + latest.flat : 0;
   const industries = summary?.industries ?? [];
   const industryTotal = industries.reduce((sum, item) => sum + item.volume, 0);
   const top = industries[0];
 
   return (
-    <div className="market-strip" data-testid="market-strip">
+    <div className="tape">
       {failed ? (
         <p className="strip-quiet">Summary unavailable</p>
       ) : (
         <>
-          <div className="strip-cell" data-testid="strip-breadth">
+          <Quote label="VN-Index" ticker="VNINDEX" quote={summary?.index} testId="strip-index" />
+          <Quote label="VN30" ticker="VN30" quote={summary?.vn30} testId="strip-vn30" />
+          <div className="tape-fact" data-testid="strip-breadth">
             <span className="strip-kicker">HOSE breadth</span>
             <span className="strip-close breadth-counts">
               {latest ? (
@@ -185,18 +138,7 @@ export function MarketStrip({ summary, failed }: { summary: MarketSummary | null
               </span>
             ) : null}
           </div>
-          <div className="strip-cell" data-testid="strip-value">
-            <span className="strip-kicker">HOSE value</span>
-            {valueMissing ? (
-              <span className="strip-missing">Turnover was not stored</span>
-            ) : (
-              <>
-                <span className="strip-close">{latest ? formatTurnover(latest.value) : "—"}</span>
-                {versus ? <span className={`strip-meta ${versus.tone}`}>{versus.text}</span> : null}
-              </>
-            )}
-          </div>
-          <div className="strip-cell" data-testid="strip-industry">
+          <div className="tape-fact" data-testid="strip-industry">
             <span className="strip-kicker">Industry</span>
             {top && industryTotal > 0 ? (
               <>
@@ -215,3 +157,18 @@ export function MarketStrip({ summary, failed }: { summary: MarketSummary | null
     </div>
   );
 }
+
+export function SessionMark({ asOf, now = new Date() }: { asOf: string | null; now?: Date }) {
+  const phase = sessionPhase(now);
+  return (
+    <div className="session-mark">
+      <span className={`session-phase ${phase.toLowerCase()}`} data-testid="session-phase">
+        {phase}
+      </span>
+      <span className="session-date" data-testid="session-date">
+        {asOf ?? "—"}
+      </span>
+    </div>
+  );
+}
+
