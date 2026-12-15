@@ -75,6 +75,20 @@ describe("indicator catalog", () => {
 });
 
 describe("indicator drawing", () => {
+  it("keeps the price pane fixed and grows the chart for each separate pane", () => {
+    const price = optionFor(["sma"], { "sma:20": [null, 11.5] });
+    const one = optionFor(["rsi"], { "rsi:14": [30, 70] });
+    const two = optionFor(["rsi", "macd"], {
+      "rsi:14": [40, 60],
+      macd: { macd: [1, 2], signal: [0.5, 1.5], hist: [0.5, -0.5] },
+    });
+    expect(price.option.grid[0]?.height).toBe(one.option.grid[0]?.height);
+    expect(two.option.grid[0]?.height).toBe(price.option.grid[0]?.height);
+    expect(one.height).toBeGreaterThan(price.height);
+    expect(two.height).toBeGreaterThan(one.height);
+    expect(two.height - one.height).toBe(one.height - price.height);
+  });
+
   it("draws SMA on the price pane and keeps candles, volume, and price levels", () => {
     const view = optionFor(["sma"], { "sma:20": [null, 11.5] }, { refPrice: 10 });
     const series = seriesOf(view);

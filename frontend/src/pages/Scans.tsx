@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { api, type NamedScan, type Pattern, type PatternCatalogItem, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
-import { patternMenuOptions } from "../patterns/catalog";
+import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
 import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
 import { NamedMatchChart } from "./NamedMatchChart";
@@ -114,7 +114,7 @@ export function Scans() {
   const [scanTab, setScanTab] = useState("Patterns");
   const [named, setNamed] = useState<NamedScan>(emptyScan);
   const [namedReady, setNamedReady] = useState(false);
-  const [pickedPatterns, setPickedPatterns] = useState<string[]>([]);
+  const [pickedPatterns, setPickedPatterns] = useState<string[]>(scannablePatternIds);
   const [scope, setScope] = useState<"all" | "subset">("all");
   const [pickedTickers, setPickedTickers] = useState<string[]>([]);
   const [tickerQuery, setTickerQuery] = useState("");
@@ -178,7 +178,6 @@ export function Scans() {
         setNamed(stored);
         if (!seededRun.current) {
           seededRun.current = true;
-          setPickedPatterns(stored.patterns);
           setScope(stored.scope);
           setPickedTickers(stored.tickers);
         }

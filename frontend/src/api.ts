@@ -61,15 +61,18 @@ export type MarketIndustry = {
   volume: number;
 };
 
+export type MarketIndex = {
+  close: number | null;
+  change: number | null;
+  change_pct: number | null;
+  closes: number[];
+};
+
 export type MarketSummary = {
   sessions: number;
   as_of: string | null;
-  index: {
-    close: number | null;
-    change: number | null;
-    change_pct: number | null;
-    closes: number[];
-  };
+  index: MarketIndex;
+  vn30: MarketIndex;
   days: MarketDay[];
   industry_sessions: number;
   industries: MarketIndustry[];

@@ -139,7 +139,7 @@ describe("Symbol named-pattern readout", () => {
 
     const scan = openScan();
     expect(await scan.findByText("No named pattern scan yet")).toBeInTheDocument();
-    expect(scan.getByRole("button", { name: "Scan" })).toBeDisabled();
+    expect(scan.getByRole("button", { name: "Scan" })).toBeEnabled();
     expect(scan.getByRole("combobox", { name: "Patterns" }).closest(".chart-frame")).toBeNull();
     const namedCalls = calls.filter((call) => call.url.includes("/named-patterns"));
     expect(namedCalls.length).toBeGreaterThan(0);
@@ -450,7 +450,7 @@ describe("Symbol named-pattern readout", () => {
     const optionIds = options().map((option) => option.id);
     expect(PATTERN_GUIDE.map((pattern) => pattern.id).sort()).toEqual([...IMPLEMENTED].sort());
     expect(options()[0]).toHaveTextContent("All");
-    expect(options()[0]).toHaveAttribute("aria-selected", "false");
+    expect(options()[0]).toHaveAttribute("aria-selected", "true");
     expect(options()).toHaveLength(IMPLEMENTED.length + 1);
     for (const id of IMPLEMENTED) {
       const option = options().find((row) => row.id.endsWith(`-${id}`));
@@ -459,6 +459,7 @@ describe("Symbol named-pattern readout", () => {
       expect(option).not.toHaveAttribute("aria-disabled");
       expect(option).not.toHaveTextContent("Not available yet");
     }
+    fireEvent.click(options()[0]);
     const wedge = within(menu()).getByRole("option", { name: "Rising wedge" });
     fireEvent.click(wedge);
     expect(wedge).toHaveAttribute("aria-selected", "true");
@@ -492,7 +493,6 @@ describe("Symbol named-pattern readout", () => {
     const scan = openScan();
     fireEvent.click(await scan.findByRole("combobox", { name: "Patterns" }));
     const menu = () => screen.getByRole("listbox", { name: "Patterns" });
-    fireEvent.click(within(menu()).getByRole("option", { name: "All" }));
     expect(within(menu()).getByRole("option", { name: "All" })).toHaveAttribute("aria-selected", "true");
     expect(within(menu()).getByRole("option", { name: "Rising wedge" })).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(scan.getByRole("combobox", { name: "Patterns" }), { key: "Escape" });

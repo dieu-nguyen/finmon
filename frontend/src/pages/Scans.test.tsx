@@ -177,7 +177,7 @@ describe("Scans named patterns", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Patterns" }));
     const namedAgain = within(screen.getByRole("region", { name: "Named patterns" }));
-    fireEvent.click(namedAgain.getByRole("button", { name: "Remove Double bottom" }));
+    fireEvent.click(within(namedAgain.getByRole("combobox", { name: "Patterns" })).getByRole("button", { name: "Remove All" }));
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
     fireEvent.click(namedAgain.getByRole("combobox", { name: "Patterns" }));
     fireEvent.click(within(namedAgain.getByRole("listbox", { name: "Patterns" })).getByRole("option", { name: "Double top" }));
@@ -260,7 +260,7 @@ describe("Scans named patterns", () => {
     const optionIds = options().map((option) => option.id);
     expect(PATTERN_GUIDE.map((pattern) => pattern.id).sort()).toEqual([...IMPLEMENTED].sort());
     expect(options()[0]).toHaveTextContent("All");
-    expect(options()[0]).toHaveAttribute("aria-selected", "false");
+    expect(options()[0]).toHaveAttribute("aria-selected", "true");
     expect(options()).toHaveLength(IMPLEMENTED.length + 1);
     for (const id of IMPLEMENTED) {
       const option = options().find((row) => row.id.endsWith(`-${id}`));
@@ -270,6 +270,7 @@ describe("Scans named patterns", () => {
       expect(option).not.toHaveTextContent("Not available yet");
     }
 
+    fireEvent.click(options()[0]);
     const flag = within(menu()).getByRole("option", { name: "Bull flag" });
     fireEvent.click(flag);
     expect(flag).toHaveAttribute("aria-selected", "true");
@@ -323,12 +324,11 @@ describe("Scans named patterns", () => {
     expect(await screen.findByText("No named pattern scan yet")).toBeInTheDocument();
     const tickers = named.getByRole("combobox", { name: "Tickers" });
     expect(tickers).toHaveTextContent("All");
-    expect(named.getByRole("button", { name: "Scan" })).toBeDisabled();
+    expect(named.getByRole("button", { name: "Scan" })).toBeEnabled();
 
     fireEvent.click(named.getByRole("combobox", { name: "Patterns" }));
     const patternMenu = () => named.getByRole("listbox", { name: "Patterns" });
     expect(within(patternMenu()).getAllByRole("option")[0]).toHaveTextContent("All");
-    fireEvent.click(within(patternMenu()).getByRole("option", { name: "All" }));
     expect(within(patternMenu()).getByRole("option", { name: "All" })).toHaveAttribute("aria-selected", "true");
     expect(within(patternMenu()).getByRole("option", { name: "Cup and handle" })).toHaveAttribute("aria-selected", "true");
     fireEvent.keyDown(named.getByRole("combobox", { name: "Patterns" }), { key: "Escape" });

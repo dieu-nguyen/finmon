@@ -1,58 +1,134 @@
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type MouseEvent as ReactMouseEvent } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { useEffect, useState } from "react";
-import { AsOf } from "../design-system";
-import { NavIcon } from "../design-system/icons";
-import { api, type Health } from "../api";
-import { MarketStrip } from "./MarketStrip";
+import { NavIcon, PanelIcon, UserIcon } from "../design-system/icons";
+import { HeaderSearch } from "./HeaderSearch";
+import { IndexTape, SessionMark, useMarketSummary } from "./MarketStrip";
 import logo from "../assets/logo.png";
+
+const NAV_MIN = 160;
+const NAV_MAX = 360;
+const NAV_DEFAULT = 224;
+const NAV_WIDTH_KEY = "finmon-nav-width";
+
+function clampNavWidth(width: number): number {
+  return Math.min(NAV_MAX, Math.max(NAV_MIN, Math.round(width)));
+}
+
+function readNavWidth(): number {
+  try {
+    const stored = Number(localStorage.getItem(NAV_WIDTH_KEY));
+    if (Number.isFinite(stored) && stored > 0) return clampNavWidth(stored);
+  } catch {
+    /* private mode */
+  }
+  return NAV_DEFAULT;
+}
 
 const NAV: { to: string; label: string; icon: "market" | "trade" | "alerts" | "patterns" | "scans" }[] = [
   { to: "/market", label: "Market", icon: "market" },
+  { to: "/scans", label: "Scan", icon: "scans" },
   { to: "/trade", label: "Trade", icon: "trade" },
-  { to: "/alerts", label: "Alerts", icon: "alerts" },
-  { to: "/patterns", label: "Patterns", icon: "patterns" },
-  { to: "/scans", label: "Scans", icon: "scans" },
+  { to: "/alerts", label: "Alert", icon: "alerts" },
+  { to: "/patterns", label: "Pattern", icon: "patterns" },
 ];
 
 export function AppShell() {
-  const [health, setHealth] = useState<Health | null>(null);
-  useEffect(() => {
-    api.health().then(setHealth).catch(() => setHealth(null));
-  }, []);
-  const status = health?.status ?? "error";
-  const kind = status === "ok" ? "up" : status === "stale" || status === "unconfigured" ? "warn" : "down";
-  const asOf = health?.as_of ? health.as_of.replace("T", " ").slice(0, 16) : null;
+  const { summary, failed } = useMarketSummary();
   const path = useLocation().pathname;
+  const [navOpen, setNavOpen] = useState(true);
+  const [navWidth, setNavWidth] = useState(readNavWidth);
+  const dragRef = useRef<(() => void) | null>(null);
+
+  const resizeTo = (width: number) => {
+    const next = clampNavWidth(width);
+    setNavWidth(next);
+    try {
+      localStorage.setItem(NAV_WIDTH_KEY, String(next));
+    } catch {
+      /* private mode */
+    }
+  };
+
+  useEffect(() => () => dragRef.current?.(), []);
+
+  const onResizeMouseDown = (event: ReactMouseEvent<HTMLDivElement>) => {
+    if (!navOpen || event.button !== 0) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startWidth = navWidth;
+    const move = (ev: MouseEvent) => resizeTo(startWidth + ev.clientX - startX);
+    const stop = () => {
+      document.removeEventListener("mousemove", move);
+      document.removeEventListener("mouseup", stop);
+      document.body.classList.remove("nav-resizing");
+      dragRef.current = null;
+    };
+    dragRef.current?.();
+    dragRef.current = stop;
+    document.body.classList.add("nav-resizing");
+    document.addEventListener("mousemove", move);
+    document.addEventListener("mouseup", stop);
+  };
+
+  const onResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!navOpen) return;
+    const step = event.shiftKey ? 24 : 8;
+    if (event.key === "ArrowLeft") resizeTo(navWidth - step);
+    else if (event.key === "ArrowRight") resizeTo(navWidth + step);
+    else return;
+    event.preventDefault();
+  };
+
   return (
     <div className="app">
       <header className="app-header">
         <div className="brand">
-          <img className="brand-mark" src={logo} alt="" />
-          <strong className="wordmark">finmon</strong>
+          <img className="brand-mark" src={logo} alt="finmon" />
         </div>
-        <div className="header-meta">
-          <AsOf time={asOf} />
-          <span className={`status-pill ${kind}`}>
-            <span className="status-dot" />
-            {status}
-          </span>
+        <IndexTape summary={summary} failed={failed} />
+        <div className="header-side">
+          <SessionMark asOf={summary?.as_of ?? null} />
+          <HeaderSearch />
+          <span className="header-rule" aria-hidden="true" />
+          <button type="button" className="user-placeholder" aria-label="Account">
+            <UserIcon />
+          </button>
         </div>
       </header>
-      <MarketStrip />
-      <div className="app-body">
+      <div className={navOpen ? "app-body" : "app-body nav-collapsed"} style={{ "--nav-w": `${navWidth}px` } as CSSProperties}>
         <nav className="nav">
-          <div className="nav-brand">
-            <div className="nav-kicker">Terminal</div>
-            <div className="nav-sub">Vietnam Market</div>
-          </div>
+          <button
+            type="button"
+            className="nav-toggle"
+            aria-expanded={navOpen}
+            aria-label={navOpen ? "Collapse navigation" : "Expand navigation"}
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            <PanelIcon direction={navOpen ? "left" : "right"} />
+          </button>
+          {navOpen ? (
+            <div
+              className="nav-resize"
+              role="separator"
+              aria-orientation="vertical"
+              aria-label="Resize navigation"
+              aria-valuemin={NAV_MIN}
+              aria-valuemax={NAV_MAX}
+              aria-valuenow={navWidth}
+              tabIndex={0}
+              onMouseDown={onResizeMouseDown}
+              onKeyDown={onResizeKeyDown}
+            />
+          ) : null}
           {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
+              title={item.label}
               className={({ isActive }) => (isActive || (item.to === "/market" && path.startsWith("/symbol")) ? "nav-link active" : "nav-link")}
             >
               <NavIcon name={item.icon} />
-              {item.label}
+              <span className="nav-label">{item.label}</span>
             </NavLink>
           ))}
         </nav>

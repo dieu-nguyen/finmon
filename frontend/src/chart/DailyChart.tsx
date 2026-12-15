@@ -200,12 +200,14 @@ export function DailyChart({
           ))}
         </div>
       ) : null}
-      <ReactECharts
-        option={view.option}
-        notMerge
-        style={{ height: 520, cursor: tool === "pan" ? "default" : "crosshair" }}
-        onChartReady={(chart) => bindDrawingClicks(chart as ECharts, stateRef)}
-      />
+      <div className="chart-canvas" style={{ height: view.height }}>
+        <ReactECharts
+          option={view.option}
+          notMerge
+          style={{ height: "100%", width: "100%", cursor: tool === "pan" ? "default" : "crosshair" }}
+          onChartReady={(chart) => bindDrawingClicks(chart as ECharts, stateRef)}
+        />
+      </div>
     </div>
   );
 }

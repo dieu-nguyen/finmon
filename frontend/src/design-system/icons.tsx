@@ -50,6 +50,23 @@ export function NavIcon({ name }: { name: "market" | "trade" | "alerts" | "patte
   );
 }
 
+export function PanelIcon({ direction }: { direction: "left" | "right" }) {
+  return (
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {direction === "left" ? <path d="M10 3.5 5.5 8 10 12.5" /> : <path d="M6 3.5 10.5 8 6 12.5" />}
+    </svg>
+  );
+}
+
+export function UserIcon() {
+  return (
+    <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <circle cx="9" cy="6.2" r="2.4" />
+      <path d="M4.2 14.2c.7-2.2 2.5-3.3 4.8-3.3s4.1 1.1 4.8 3.3" />
+    </svg>
+  );
+}
+
 export function PinIcon() {
   return (
     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
