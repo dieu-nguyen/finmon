@@ -167,7 +167,8 @@ export function SessionMark({ asOf, now = new Date() }: { asOf: string | null; n
   return (
     <div className="session-mark">
       <span className={`session-phase ${phase.toLowerCase()}`} data-testid="session-phase">
-        {phase}
+        <span className="session-dot" aria-hidden="true" />
+        Market {phase}
       </span>
       <span className="session-date" data-testid="session-date">
         {asOf ?? "—"}

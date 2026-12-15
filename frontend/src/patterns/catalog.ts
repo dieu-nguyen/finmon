@@ -758,6 +758,10 @@ export function visiblePatterns(query: string, favoriteIds: readonly string[]): 
 }
 
 /** Same catalog as the Patterns page, in teaching-rank order, for the scan filters. */
+export function scannablePatternIds(): string[] {
+  return PATTERN_GUIDE.filter((row) => row.scan).map((row) => row.id);
+}
+
 export function patternMenuOptions(): { id: string; label: string; disabled: boolean; reason?: string }[] {
   return orderPatterns(PATTERN_GUIDE, []).map((row) =>
     row.scan

@@ -11,7 +11,7 @@ import { DEFAULT_BAR_SIZE, DEFAULT_RANGE_MONTHS, type BarSize } from "../chart/c
 import { DEFAULT_INDICATOR_IDS, indicatorQuery } from "../chart/indicators";
 import { MultiSelect } from "../components/MultiSelect";
 import { markFrom, patternLabel, stateLabel, type PatternMark } from "../chart/patternMarks";
-import { patternMenuOptions } from "../patterns/catalog";
+import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
 import { formatScannedAt } from "../time";
 import { SymbolTrade } from "./SymbolTrade";
 
@@ -137,7 +137,7 @@ export function SymbolPage() {
   const [searchParams] = useSearchParams();
   const patternId = searchParams.get("pattern");
   const [matches, setMatches] = useState<NamedMatch[]>([]);
-  const [selectedPatterns, setSelectedPatterns] = useState<string[]>([]);
+  const [selectedPatterns, setSelectedPatterns] = useState<string[]>(scannablePatternIds);
   const [namedAsOf, setNamedAsOf] = useState<string | null>(null);
   const [namedReady, setNamedReady] = useState(false);
   const [scanning, setScanning] = useState(false);
@@ -259,7 +259,7 @@ export function SymbolPage() {
   useEffect(() => {
     setPicked(null);
     setMatches([]);
-    setSelectedPatterns([]);
+    setSelectedPatterns(scannablePatternIds());
     setNamedAsOf(null);
     setNamedReady(false);
     setScanning(false);
@@ -272,7 +272,6 @@ export function SymbolPage() {
         if (ctrl.signal.aborted) return;
         const check = asCheck(body);
         setMatches(check.matches);
-        setSelectedPatterns(check.patterns);
         setNamedAsOf(check.as_of);
         setScanWarn(check.errors && check.errors.length > 0 ? faultText(check.errors) : null);
         setNamedReady(true);

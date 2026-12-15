@@ -179,8 +179,35 @@ h1, h2, h3 { margin: 0; }
   gap: 2px;
 }
 .session-phase {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+.session-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-faint);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--text-faint) 35%, transparent);
+  flex: none;
+}
+.session-phase.open .session-dot {
+  background: var(--up);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--up) 35%, transparent), 0 0 8px var(--up);
+}
+.session-phase.lunch .session-dot {
+  background: var(--warn);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--warn) 40%, transparent), 0 0 8px var(--warn);
+}
+.session-phase.auction .session-dot {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 40%, transparent), 0 0 8px var(--accent);
+}
+.session-phase.closed .session-dot {
+  background: var(--down);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--down) 35%, transparent), 0 0 8px var(--down);
 }
 .session-phase.open,
 .session-phase.auction { color: var(--text); }
@@ -937,7 +964,7 @@ h1, h2, h3 { margin: 0; }
 }
 .symbol-trade-books {
   display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 .symbol-trade-table {
