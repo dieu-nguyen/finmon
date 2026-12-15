@@ -26,6 +26,7 @@ const IMPLEMENTED = [
   "broadening",
   "ascending_channel",
   "descending_channel",
+  "volatility_contraction",
 ] as const;
 import { Patterns } from "./Patterns";
 
@@ -54,7 +55,7 @@ describe("Patterns catalog", () => {
     localStorage.clear();
   });
 
-  it("lists all 22 patterns and enables Scan for each of them", () => {
+  it("lists all 23 patterns and enables Scan for each of them", () => {
     renderPage();
     expect(PATTERN_GUIDE.map((pattern) => pattern.id).sort()).toEqual([...IMPLEMENTED].sort());
     for (const id of IMPLEMENTED) {
@@ -78,6 +79,10 @@ describe("Patterns catalog", () => {
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search patterns" }), { target: { value: "small dip" } });
     expect(names()).toEqual(["Cup and handle"]);
+
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search patterns" }), { target: { value: "contraction" } });
+    expect(names()).toEqual(["Volatility contraction"]);
+    expect(screen.getByRole("button", { name: "Scan Volatility contraction" })).toBeEnabled();
 
     fireEvent.change(screen.getByRole("searchbox", { name: "Search patterns" }), { target: { value: "   " } });
     expect(names()).toHaveLength(PATTERN_GUIDE.length);

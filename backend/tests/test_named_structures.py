@@ -165,6 +165,25 @@ BULL_PENNANT = [(48, "low", 80), (60, "high", 150), (72, "low", 120), (82, "high
 BEAR_PENNANT = [(48, "high", 160), (60, "low", 90), (70, "high", 120), (80, "low", 105), (89, "high", 108)]
 TRIPLE_TOP = [(50, "high", 140), (60, "low", 100), (70, "high", 140), (80, "low", 100), (89, "high", 140)]
 TRIPLE_BOTTOM = [(50, "low", 100), (60, "high", 140), (70, "low", 100), (80, "high", 140), (89, "low", 100)]
+# Rise into the base, then three pullbacks. Each is shallower, with a lower high and a higher low.
+VCP = [
+    (36, "low", 80),
+    (48, "high", 140),
+    (58, "low", 105),
+    (68, "high", 128),
+    (76, "low", 115),
+    (82, "high", 124),
+    (89, "low", 118),
+]
+VCP_EVEN = [
+    (36, "low", 80),
+    (48, "high", 140),
+    (58, "low", 112),
+    (68, "high", 136),
+    (76, "low", 108),
+    (82, "high", 132),
+    (89, "low", 104),
+]
 
 
 CASES = {
@@ -183,6 +202,7 @@ CASES = {
     "bear_pennant": (BEAR_PENNANT, [(48, "high", 160), (60, "low", 90), (70, "high", 100), (80, "low", 91), (89, "high", 99)]),
     "triple_top": (TRIPLE_TOP, [(50, "high", 140), (60, "low", 140), (70, "high", 140), (80, "low", 140), (89, "high", 140)]),
     "triple_bottom": (TRIPLE_BOTTOM, [(50, "low", 101), (60, "high", 100), (70, "low", 101), (80, "high", 100), (89, "low", 101)]),
+    "volatility_contraction": (VCP, VCP_EVEN),
 }
 
 
@@ -198,6 +218,7 @@ def test_lookback_exception_is_only_cup_and_handle():
         "rectangle",
         "broadening",
         "ascending_channel",
+        "volatility_contraction",
     ):
         assert pattern_lookback(pattern) == LOOKBACK == 90
 
@@ -266,6 +287,63 @@ def test_ascending_triangle_confirms_on_a_close_through_the_flat_highs():
     window.highs[86] = 162
     hit = detect(window, "ascending_triangle")
     assert hit is not None and hit.state == "confirmed"
+
+
+def test_volatility_contraction_matches_three_tighter_pullbacks():
+    window = _anchors(VCP)
+    hit = detect(window, "volatility_contraction")
+    assert hit is not None
+    assert hit.state == "forming"
+    assert hit.score >= 0.90
+    assert [point["role"] for point in hit.swings["points"]] == ["high", "low", "high", "low", "high", "low"]
+    pivot = hit.swings["points"][4]["price"]
+    assert hit.swings["neckline"] == [
+        {"date": hit.swings["points"][4]["date"], "price": pivot},
+        {"date": window.window_end.isoformat(), "price": pivot},
+    ]
+    assert detect(_anchors(VCP[2:]), "volatility_contraction") is None
+    assert detect(_anchors(VCP[:5]), "volatility_contraction") is None
+    assert detect(_anchors(VCP[1:]), "volatility_contraction") is None
+
+
+def test_volatility_contraction_keeps_the_full_series_when_a_shorter_one_ends_with_it():
+    window = _anchors(
+        [
+            (20, "low", 80),
+            (32, "high", 150),
+            (42, "low", 110),
+            (52, "high", 140),
+            (62, "low", 118),
+            (72, "high", 132),
+            (80, "low", 124),
+            (84, "high", 128),
+            (89, "low", 125),
+        ]
+    )
+    hit = detect(window, "volatility_contraction")
+    assert hit is not None and hit.state == "forming"
+    assert len(hit.swings["points"]) == 8
+    assert hit.swings["points"][-1]["date"] == window.dates[89].isoformat()
+    assert hit.swings["neckline"][0]["price"] == hit.swings["points"][6]["price"]
+
+
+def test_volatility_contraction_confirms_on_a_close_through_the_last_high():
+    window = _anchors(
+        [
+            (36, "low", 80),
+            (46, "high", 140),
+            (54, "low", 105),
+            (62, "high", 128),
+            (70, "low", 115),
+            (76, "high", 124),
+            (80, "low", 118),
+        ]
+    )
+    window.closes[86] = 160
+    window.highs[86] = 162
+    hit = detect(window, "volatility_contraction")
+    assert hit is not None and hit.state == "confirmed"
+    assert hit.swings["neckline"][0]["price"] == hit.swings["points"][4]["price"]
 
 
 def test_cup_shape_uses_swings_inside_the_long_window():
