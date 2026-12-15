@@ -24,11 +24,11 @@ export function AppShell() {
         <IndexTape summary={summary} failed={failed} />
         <div className="header-side">
           <SessionMark asOf={summary?.as_of ?? null} />
+          <HeaderSearch />
+          <span className="header-rule" aria-hidden="true" />
           <button type="button" className="user-placeholder" aria-label="Account">
             <UserIcon />
           </button>
-          <span className="header-rule" aria-hidden="true" />
-          <HeaderSearch />
         </div>
       </header>
       <div className="app-body">

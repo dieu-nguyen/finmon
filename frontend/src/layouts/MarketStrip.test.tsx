@@ -100,8 +100,8 @@ describe("market strip", () => {
     expect(screen.getByRole("img", { name: "finmon" })).toBeInTheDocument();
     expect(screen.queryByText("finmon")).not.toBeInTheDocument();
     expect(screen.getByTestId("session-phase").compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(account.compareDocumentPosition(rule!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(rule!.compareDocumentPosition(find) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(find.compareDocumentPosition(rule!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(rule!.compareDocumentPosition(account) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(screen.getByRole("link", { name: "Market" }));
     expect(await screen.findByRole("heading", { name: "Market" })).toBeInTheDocument();
     expect(screen.queryByTestId("market-strip")).not.toBeInTheDocument();
