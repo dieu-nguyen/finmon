@@ -127,8 +127,29 @@ describe("market strip", () => {
     expect(document.querySelector(".app-body")).toHaveClass("nav-collapsed");
     expect(screen.getByRole("link", { name: "Scan" })).toBeInTheDocument();
     expect(document.querySelector(".app-header .nav-toggle")).toBeNull();
+    expect(screen.queryByRole("separator", { name: "Resize navigation" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Expand navigation" }));
     expect(document.querySelector(".app-body")).not.toHaveClass("nav-collapsed");
+    expect(screen.getByRole("separator", { name: "Resize navigation" })).toBeInTheDocument();
+  });
+
+  it("drags the navigation between 160 and 360 pixels", () => {
+    localStorage.removeItem("finmon-nav-width");
+    vi.stubGlobal("fetch", vi.fn(() => json({})));
+    renderShell();
+    const separator = screen.getByRole("separator", { name: "Resize navigation" });
+    const body = document.querySelector(".app-body");
+    expect(body).toHaveStyle({ "--nav-w": "224px" });
+    fireEvent.mouseDown(separator, { clientX: 224, button: 0 });
+    fireEvent.mouseMove(document, { clientX: 500 });
+    expect(body).toHaveStyle({ "--nav-w": "360px" });
+    fireEvent.mouseMove(document, { clientX: 0 });
+    expect(body).toHaveStyle({ "--nav-w": "160px" });
+    fireEvent.mouseUp(document);
+    expect(localStorage.getItem("finmon-nav-width")).toBe("160");
+    fireEvent.keyDown(separator, { key: "ArrowRight" });
+    expect(body).toHaveStyle({ "--nav-w": "168px" });
+    localStorage.removeItem("finmon-nav-width");
   });
 
   it("keeps the page when the summary fails and aborts on unmount", async () => {

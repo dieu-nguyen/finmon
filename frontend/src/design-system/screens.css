@@ -308,6 +308,25 @@ h1, h2, h3 { margin: 0; }
   cursor: pointer;
 }
 .nav-toggle:hover { background: var(--bg-hover); color: var(--text); }
+.nav-resize {
+  position: absolute;
+  top: 0;
+  right: 0;
+  z-index: 1;
+  width: 8px;
+  height: 100%;
+  transform: translateX(50%);
+  cursor: col-resize;
+  touch-action: none;
+}
+.nav-collapsed .nav-resize { display: none; }
+body.nav-resizing { cursor: col-resize; user-select: none; }
+.nav-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .nav-collapsed .nav-link {
   justify-content: center;
   gap: 0;
