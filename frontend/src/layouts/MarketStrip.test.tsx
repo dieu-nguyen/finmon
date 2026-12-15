@@ -107,6 +107,26 @@ describe("market strip", () => {
     expect(screen.queryByTestId("market-strip")).not.toBeInTheDocument();
   });
 
+  it("closes the left navigation and lists Market, Scan, Trade, Alert, Pattern", () => {
+    vi.stubGlobal("fetch", vi.fn(() => json({})));
+    renderShell();
+    expect(screen.queryByText("Terminal")).not.toBeInTheDocument();
+    expect(screen.queryByText("Vietnam Market")).not.toBeInTheDocument();
+    expect([...document.querySelectorAll(".nav-link")].map((link) => link.textContent)).toEqual([
+      "Market",
+      "Scan",
+      "Trade",
+      "Alert",
+      "Pattern",
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Close navigation" }));
+    expect(document.querySelector(".nav")).toBeNull();
+    expect(document.querySelector(".app-body")).toHaveClass("nav-closed");
+    fireEvent.click(screen.getByRole("button", { name: "Open navigation" }));
+    expect(document.querySelector(".nav")).not.toBeNull();
+    expect(document.querySelector(".app-body")).not.toHaveClass("nav-closed");
+  });
+
   it("keeps the page when the summary fails and aborts on unmount", async () => {
     const signals: AbortSignal[] = [];
     vi.stubGlobal(

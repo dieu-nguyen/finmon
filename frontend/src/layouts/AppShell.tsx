@@ -1,23 +1,30 @@
+import { useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
-import { NavIcon, UserIcon } from "../design-system/icons";
+import { NavIcon, PanelIcon, UserIcon } from "../design-system/icons";
 import { HeaderSearch } from "./HeaderSearch";
 import { IndexTape, SessionMark, useMarketSummary } from "./MarketStrip";
 import logo from "../assets/logo.png";
 
 const NAV: { to: string; label: string; icon: "market" | "trade" | "alerts" | "patterns" | "scans" }[] = [
   { to: "/market", label: "Market", icon: "market" },
+  { to: "/scans", label: "Scan", icon: "scans" },
   { to: "/trade", label: "Trade", icon: "trade" },
-  { to: "/alerts", label: "Alerts", icon: "alerts" },
-  { to: "/patterns", label: "Patterns", icon: "patterns" },
-  { to: "/scans", label: "Scans", icon: "scans" },
+  { to: "/alerts", label: "Alert", icon: "alerts" },
+  { to: "/patterns", label: "Pattern", icon: "patterns" },
 ];
 
 export function AppShell() {
   const { summary, failed } = useMarketSummary();
   const path = useLocation().pathname;
+  const [navOpen, setNavOpen] = useState(true);
   return (
     <div className="app">
       <header className="app-header">
+        {navOpen ? null : (
+          <button type="button" className="nav-toggle" aria-label="Open navigation" onClick={() => setNavOpen(true)}>
+            <PanelIcon direction="right" />
+          </button>
+        )}
         <div className="brand">
           <img className="brand-mark" src={logo} alt="finmon" />
         </div>
@@ -31,23 +38,26 @@ export function AppShell() {
           </button>
         </div>
       </header>
-      <div className="app-body">
-        <nav className="nav">
-          <div className="nav-brand">
-            <div className="nav-kicker">Terminal</div>
-            <div className="nav-sub">Vietnam Market</div>
-          </div>
-          {NAV.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              className={({ isActive }) => (isActive || (item.to === "/market" && path.startsWith("/symbol")) ? "nav-link active" : "nav-link")}
-            >
-              <NavIcon name={item.icon} />
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+      <div className={navOpen ? "app-body" : "app-body nav-closed"}>
+        {navOpen ? (
+          <nav className="nav">
+            <div className="nav-tools">
+              <button type="button" className="nav-toggle" aria-label="Close navigation" onClick={() => setNavOpen(false)}>
+                <PanelIcon direction="left" />
+              </button>
+            </div>
+            {NAV.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                className={({ isActive }) => (isActive || (item.to === "/market" && path.startsWith("/symbol")) ? "nav-link active" : "nav-link")}
+              >
+                <NavIcon name={item.icon} />
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
+        ) : null}
         <main className="shell-main">
           <Outlet />
         </main>
