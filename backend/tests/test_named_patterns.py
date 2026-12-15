@@ -120,6 +120,7 @@ def test_constants_are_the_locked_named_pattern_defaults():
         "broadening",
         "ascending_channel",
         "descending_channel",
+        "volatility_contraction",
     )
 
 

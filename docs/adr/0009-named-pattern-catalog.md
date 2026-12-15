@@ -21,12 +21,15 @@ Kind `named` now detects these patterns. The one-ticker check and the market sca
 - `falling_wedge`, `rising_wedge`
 - `broadening`
 - `ascending_channel`, `descending_channel`
+- `volatility_contraction`
 
 Lookback stays 90 sessions, except cup and handle. `CUP_LOOKBACK` is 180 sessions. `CUP_MIN_SPAN` is 90: the cup from the left lip to the right lip spans at least 90 sessions, so a cup that fits inside the standard lookback does not match. When a scan includes cup and handle, that run loads up to 180 sessions. Other patterns in the same run still score only their last 90. A name with fewer than 180 sessions can still be scanned; cup and handle returns no hit for it.
 
 Freshness, the five-bar swing, the 0.70 floor, and the cap of 20 market hits per pattern are unchanged. A hit is forming or confirmed. Confirmed means a close through that pattern's boundary inside the last 10 trading sessions. A shape whose last swing, or whose confirming close, is about 30 sessions back is not a hit.
 
 The boundary rule is in code. Flat highs or lows use the 3% pair band. A side that must rise or fall has to move at least 3% (`MIN_MOVE`). A flag needs a pole of at least 8% (`POLE_MIN`) and a short drift that retraces at most half the pole. Converging lines (triangles, wedges, pennants) end at most 75% as far apart as they started (`CONVERGE_MAX`). Parallel lines (flags, rectangle, channels) stay between 80% and 125% (`PARALLEL_LO`, `PARALLEL_HI`). A broadening formation widens to at least 125% (`DIVERGE_MIN`). A rectangle must be at least 6% tall (`RANGE_MIN`).
+
+Volatility contraction uses the same 90-session lookback. Price must have risen at least 8% into the base (`VCP_ADVANCE_MIN`). The first pullback is 10–40% deep (`VCP_FIRST_MIN`, `VCP_FIRST_MAX`). Each later pullback is at most 75% as deep as the one before (`VCP_TIGHTER`), and the last is at most 12% (`VCP_LAST_MAX`). The series runs at least 15 sessions (`VCP_MIN_SPAN`). Three pullbacks are required. A fourth is kept when it tightens the same way and finishes the series.
 
 Scans stay manual. This catalog is not hooked to backfill or the 30-minute job. There is no candlestick detector in this change.
 

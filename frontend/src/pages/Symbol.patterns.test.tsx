@@ -26,6 +26,7 @@ const IMPLEMENTED = [
   "broadening",
   "ascending_channel",
   "descending_channel",
+  "volatility_contraction",
 ] as const;
 import { SymbolPage } from "./Symbol";
 
@@ -426,7 +427,7 @@ describe("Symbol named-pattern readout", () => {
     expect(old).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("lists all 22 patterns in the scan filter and leaves each one selectable", async () => {
+  it("lists all 23 patterns in the scan filter and leaves each one selectable", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo) => {
