@@ -59,7 +59,7 @@ export type DailyOption = {
     textStyle: { color: string; fontFamily: string };
   };
   axisPointer: unknown;
-  grid: { left: number; right: number; top: number | string; height: string }[];
+  grid: { left: number; right: number; top: number; height: number }[];
   xAxis: unknown[];
   yAxis: DailyAxis[];
   dataZoom: {
@@ -81,38 +81,28 @@ function place(series: Record<string, unknown>[], x: number, y: number): DailySe
   return series.map((item) => ({ ...item, xAxisIndex: x, yAxisIndex: y })) as DailySeries[];
 }
 
-function layoutPanes(count: number): { left: number; right: number; top: number | string; height: string }[] {
-  if (count <= 0) {
-    return [
-      { left: 60, right: 20, top: 24, height: "58%" },
-      { left: 60, right: 20, top: "78%", height: "14%" },
-    ];
-  }
-  if (count === 1) {
-    return [
-      { left: 60, right: 20, top: 16, height: "42%" },
-      { left: 60, right: 20, top: "52%", height: "18%" },
-      { left: 60, right: 20, top: "74%", height: "12%" },
-    ];
-  }
-  const slider = 8;
-  const volume = 10;
-  const gap = 1.5;
-  const start = 1;
-  const gaps = (count + 1) * gap;
-  const budget = 100 - slider - volume - start - gaps;
-  const osc = Math.min(14, Math.max(9, (budget * 0.45) / count));
-  const price = budget - osc * count;
-  const round = (value: number) => Math.round(value * 10) / 10;
-  const grids: { left: number; right: number; top: string; height: string }[] = [];
-  let cursor = start;
-  grids.push({ left: 60, right: 20, top: `${round(cursor)}%`, height: `${round(price)}%` });
-  cursor += price + gap;
+const PRICE_PANE = 480;
+const VOLUME_PANE = 88;
+const OSC_PANE = 128;
+const PANE_GAP = 10;
+const PANE_TOP = 8;
+const SLIDER_BAND = 28;
+
+/** Price and volume stay this tall. Each separate indicator pane adds its own height. */
+export function chartHeight(separateCount: number): number {
+  return PANE_TOP + PRICE_PANE + PANE_GAP + separateCount * (OSC_PANE + PANE_GAP) + VOLUME_PANE + SLIDER_BAND;
+}
+
+function layoutPanes(count: number): { left: number; right: number; top: number; height: number }[] {
+  const grids: { left: number; right: number; top: number; height: number }[] = [];
+  let cursor = PANE_TOP;
+  grids.push({ left: 60, right: 20, top: cursor, height: PRICE_PANE });
+  cursor += PRICE_PANE + PANE_GAP;
   for (let i = 0; i < count; i += 1) {
-    grids.push({ left: 60, right: 20, top: `${round(cursor)}%`, height: `${round(osc)}%` });
-    cursor += osc + gap;
+    grids.push({ left: 60, right: 20, top: cursor, height: OSC_PANE });
+    cursor += OSC_PANE + PANE_GAP;
   }
-  grids.push({ left: 60, right: 20, top: `${round(cursor)}%`, height: `${volume}%` });
+  grids.push({ left: 60, right: 20, top: cursor, height: VOLUME_PANE });
   return grids;
 }
 
@@ -310,7 +300,7 @@ export function buildDailyOption(input: {
   floor?: number | null;
   colors: ChartColors;
   tool?: DrawingTool;
-}): { option: DailyOption; readouts: IndicatorReadout[]; readoutAt: (index: number | null) => IndicatorReadout[]; axisDates: string[] } {
+}): { option: DailyOption; readouts: IndicatorReadout[]; readoutAt: (index: number | null) => IndicatorReadout[]; axisDates: string[]; height: number } {
   const { bars, drawings, colors } = input;
   const dates = bars.map((bar) => bar.date);
   const plots: IndicatorPlot[] = [];
@@ -537,5 +527,5 @@ export function buildDailyOption(input: {
     ],
   };
 
-  return { option, readouts, readoutAt, axisDates: plotDates };
+  return { option, readouts, readoutAt, axisDates: plotDates, height: chartHeight(separates.length) };
 }
