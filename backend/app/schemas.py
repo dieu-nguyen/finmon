@@ -204,6 +204,7 @@ class MarketSummaryOut(BaseModel):
     sessions: int
     as_of: date | None = None
     index: MarketIndexOut
+    vn30: MarketIndexOut = Field(default_factory=MarketIndexOut)
     days: list[MarketDayOut] = Field(default_factory=list)
     industry_sessions: int = 0
     industries: list[MarketIndustryOut] = Field(default_factory=list)

@@ -71,10 +71,12 @@ def test_index_change_uses_point_scale(client, db):
 
     body = client.get("/api/market/summary").json()
     window = stored[-30:]
+    previous = window[-2]
     assert body["index"]["closes"] == [close / 100 for close in window]
     assert body["index"]["close"] == 1025.50
-    assert body["index"]["change"] == round((102_550 - window[0]) / 100, 2)
-    assert body["index"]["change_pct"] == round((102_550 - window[0]) / window[0] * 100, 2)
+    assert body["index"]["change"] == round((102_550 - previous) / 100, 2)
+    assert body["index"]["change_pct"] == round((102_550 - previous) / previous * 100, 2)
+    assert body["index"]["change"] != round((102_550 - window[0]) / 100, 2)
     assert body["index"]["close"] != 102_550
 
 
@@ -220,3 +222,28 @@ def test_industry_area_is_average_volume_of_the_last_seven_sessions(client, db):
         {"name": "Funds", "volume": 3.0},
         {"name": "Other", "volume": 1.0},
     ]
+
+
+def test_vn30_change_is_the_same_session_as_the_index(client, db):
+    days = _index_days(4)
+    db.add(_symbol("VNINDEX", typ="index"))
+    db.add(_symbol("VN30", typ="index"))
+    for day in days:
+        db.add(_bar("VNINDEX", day, 100_000))
+    db.add(_bar("VN30", days[-2], 130_000))
+    db.add(_bar("VN30", days[-1], 131_000))
+    db.add(_bar("VN30", days[0], 90_000))
+    db.commit()
+
+    body = client.get("/api/market/summary").json()
+    assert body["vn30"]["close"] == 1310.00
+    assert body["vn30"]["change"] == 10.00
+    assert body["vn30"]["change_pct"] == round(1_000 / 130_000 * 100, 2)
+    assert body["vn30"]["closes"] == []
+
+    for row in db.scalars(select(DailyBar).where(DailyBar.ticker == "VN30", DailyBar.date == days[-1])):
+        db.delete(row)
+    db.commit()
+    missing = client.get("/api/market/summary").json()
+    assert missing["vn30"]["close"] is None
+    assert missing["vn30"]["change"] is None

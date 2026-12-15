@@ -9,6 +9,7 @@ from app.models import CompanyCache, DailyBar, Symbol
 from app.schemas import MarketDayOut, MarketIndexOut, MarketIndustryOut, MarketSummaryOut
 
 INDEX = "VNINDEX"
+VN30 = "VN30"
 SOURCE = "dnse"
 HOSE_TYPES = ("stock", "etf")
 INDUSTRY_SESSIONS = 7
@@ -37,10 +38,36 @@ def _calendar(db: Session, sessions: int) -> list[tuple[date, int]]:
     return [(_as_date(row.date), int(row.close)) for row in reversed(rows)]
 
 
-def _window(calendar: list[tuple[date, int]], sessions: int) -> tuple[list[tuple[date, int]], date | None]:
+def _window(calendar: list[tuple[date, int]], sessions: int) -> tuple[list[tuple[date, int]], tuple[date, int] | None]:
     if len(calendar) > sessions:
-        return calendar[-sessions:], calendar[-(sessions + 1)][0]
+        return calendar[-sessions:], calendar[-(sessions + 1)]
     return calendar, None
+
+
+def _move(last: int, previous: int | None) -> tuple[float | None, float | None]:
+    """Session change in index points. `last` and `previous` are stored hundredths."""
+    if previous is None:
+        return None, None
+    change = round((last - previous) / 100, 2)
+    pct = None if previous == 0 else round((last - previous) / previous * 100, 2)
+    return change, pct
+
+
+def _index_on(db: Session, ticker: str, day: date, previous: date | None) -> MarketIndexOut:
+    wanted = [day] if previous is None else [previous, day]
+    rows = db.execute(
+        select(DailyBar.date, DailyBar.close).where(
+            DailyBar.ticker == ticker,
+            DailyBar.source == SOURCE,
+            DailyBar.date.in_(wanted),
+        )
+    ).all()
+    by_day = {_as_date(row.date): int(row.close) for row in rows}
+    last = by_day.get(day)
+    if last is None:
+        return MarketIndexOut()
+    change, pct = _move(last, by_day.get(previous) if previous is not None else None)
+    return MarketIndexOut(close=_points(last), change=change, change_pct=pct)
 
 
 def _dates(dates: list[date]):
@@ -160,32 +187,33 @@ def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
         return MarketSummaryOut(sessions=sessions, as_of=None, index=MarketIndexOut(), days=[])
 
     pairs: list[tuple[date, date | None]] = []
-    previous = prior
+    previous = prior[0] if prior else None
     for day, _close in window:
         pairs.append((day, previous))
         previous = day
     dates = [day for day, _prev in pairs]
     if prior is not None:
-        dates.append(prior)
+        dates.append(prior[0])
     counts = _session_rows(db, pairs, dates)
 
-    first = window[0][1]
-    last = window[-1][1]
-    change = round((last - first) / 100, 2)
-    change_pct = None if first == 0 else round((last - first) / first * 100, 2)
+    last_day, last = window[-1]
+    previous_close = window[-2][1] if len(window) > 1 else (prior[1] if prior else None)
+    previous_day = window[-2][0] if len(window) > 1 else (prior[0] if prior else None)
+    change, change_pct = _move(last, previous_close)
     days = []
     for day, _close in window:
         up, down, flat, value = counts.get(day, (0, 0, 0, 0))
         days.append(MarketDayOut(date=day, up=up, down=down, flat=flat, value=value))
     return MarketSummaryOut(
         sessions=sessions,
-        as_of=window[-1][0],
+        as_of=last_day,
         index=MarketIndexOut(
             close=_points(last),
             change=change,
             change_pct=change_pct,
             closes=[_points(close) for _day, close in window],
         ),
+        vn30=_index_on(db, VN30, last_day, previous_day),
         days=days,
         industry_sessions=min(INDUSTRY_SESSIONS, len(window)),
         industries=_industries(db, [day for day, _close in window[-INDUSTRY_SESSIONS:]]),

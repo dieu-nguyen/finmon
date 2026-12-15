@@ -1,9 +1,8 @@
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { AsOf } from "../design-system";
 import { NavIcon } from "../design-system/icons";
 import { api, type Health } from "../api";
-import { MarketStrip } from "./MarketStrip";
+import { IndexTape, MarketStrip, SessionMark, useMarketSummary } from "./MarketStrip";
 import logo from "../assets/logo.png";
 
 const NAV: { to: string; label: string; icon: "market" | "trade" | "alerts" | "patterns" | "scans" }[] = [
@@ -21,7 +20,7 @@ export function AppShell() {
   }, []);
   const status = health?.status ?? "error";
   const kind = status === "ok" ? "up" : status === "stale" || status === "unconfigured" ? "warn" : "down";
-  const asOf = health?.as_of ? health.as_of.replace("T", " ").slice(0, 16) : null;
+  const { summary, failed } = useMarketSummary();
   const path = useLocation().pathname;
   return (
     <div className="app">
@@ -30,15 +29,13 @@ export function AppShell() {
           <img className="brand-mark" src={logo} alt="" />
           <strong className="wordmark">finmon</strong>
         </div>
-        <div className="header-meta">
-          <AsOf time={asOf} />
-          <span className={`status-pill ${kind}`}>
-            <span className="status-dot" />
-            {status}
-          </span>
+        <IndexTape summary={summary} />
+        <div className="header-side">
+          <SessionMark asOf={summary?.as_of ?? null} />
+          <span className={`status-dot ${kind}`} title={status} aria-label={status} />
         </div>
       </header>
-      <MarketStrip />
+      <MarketStrip summary={summary} failed={failed} />
       <div className="app-body">
         <nav className="nav">
           <div className="nav-brand">
