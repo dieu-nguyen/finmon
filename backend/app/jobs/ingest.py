@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.clients.dnse import DnseClient, Instrument
+from app.clients.dnse import DnseClient, Instrument, OhlcvBar
 from app.config import Settings
 from app.log import get_logger, report
 from app.models import DailyBar, IngestWatermark, QuoteSnapshot, Symbol, WatchlistItem
@@ -14,6 +14,9 @@ from app.models import DailyBar, IngestWatermark, QuoteSnapshot, Symbol, Watchli
 log = get_logger("finmon.quotes")
 
 ICT = ZoneInfo("Asia/Ho_Chi_Minh")
+QUOTE_FIRST = ("VNINDEX", "VN30")
+SKIP_TYPES = frozenset({"bond", "futures"})
+SKIP_BOARDS = frozenset({"HCX", "DVX"})
 
 
 def write_watermark(db: Session, job: str, status: str, message: str = "", *, source: str = "dnse") -> None:
@@ -50,7 +53,7 @@ def upsert_instrument(db: Session, inst: Instrument) -> None:
     row.listed = inst.listed
 
 
-def apply_quote_candle(db: Session, ticker: str, last: int, today: date) -> None:
+def apply_quote_candle(db: Session, ticker: str, last: int, today: date, volume: int | None = None) -> None:
     """Form today's candle from sampled last prices. A DNSE bar for today is left as stored."""
     if last <= 0:
         return
@@ -71,7 +74,7 @@ def apply_quote_candle(db: Session, ticker: str, last: int, today: date) -> None
                 high=last,
                 low=last,
                 close=last,
-                volume=0,
+                volume=volume or 0,
                 value=0,
                 source="quote",
             )
@@ -80,6 +83,72 @@ def apply_quote_candle(db: Session, ticker: str, last: int, today: date) -> None
     row.high = max(row.high, last)
     row.low = min(row.low, last)
     row.close = last
+    if volume is not None:
+        row.volume = volume
+
+
+def quote_targets(db: Session) -> list[Symbol]:
+    """VN-Index and VN30, then pinned names, then every other quoteable symbol."""
+    symbols = list(db.scalars(select(Symbol).order_by(Symbol.ticker)).all())
+    by_ticker = {row.ticker: row for row in symbols}
+    pinned = [
+        row.ticker
+        for row in db.scalars(select(WatchlistItem).order_by(WatchlistItem.position, WatchlistItem.ticker)).all()
+    ]
+    ordered: list[str] = []
+    seen: set[str] = set()
+
+    def add(ticker: str) -> None:
+        if ticker in seen:
+            return
+        row = by_ticker.get(ticker)
+        if row is None or row.type in SKIP_TYPES or row.board in SKIP_BOARDS:
+            return
+        seen.add(ticker)
+        ordered.append(ticker)
+
+    for ticker in (*QUOTE_FIRST, *pinned):
+        add(ticker)
+    for row in symbols:
+        add(row.ticker)
+    return [by_ticker[ticker] for ticker in ordered]
+
+
+def _index_bar(client: DnseClient, ticker: str, day: date) -> OhlcvBar | None:
+    start = datetime(day.year, day.month, day.day, tzinfo=ICT)
+    end = start + timedelta(days=1) - timedelta(seconds=1)
+    bars = client.ohlc(ticker, int(start.timestamp()), int(end.timestamp()), market_type="index")
+    matched = [bar for bar in bars if bar.date == day]
+    return matched[-1] if matched else None
+
+
+def _save_snapshot(
+    db: Session,
+    ticker: str,
+    last: int,
+    ref: int | None,
+    ceiling: int | None,
+    floor: int | None,
+) -> None:
+    row = db.get(QuoteSnapshot, ticker)
+    if row is None:
+        db.add(
+            QuoteSnapshot(
+                ticker=ticker,
+                last=last,
+                ref=ref,
+                ceiling=ceiling,
+                floor=floor,
+                time=datetime.now(timezone.utc).replace(tzinfo=None),
+                source="dnse",
+            )
+        )
+        return
+    row.last = last
+    row.ref = ref
+    row.ceiling = ceiling
+    row.floor = floor
+    row.time = datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def ingest_watchlist_quotes(
@@ -100,7 +169,7 @@ def ingest_watchlist_quotes(
         write_watermark(db, "quotes", "ok", "outside session")
         return
     try:
-        tickers = [w.ticker for w in db.scalars(select(WatchlistItem)).all()]
+        targets = quote_targets(db)
     except Exception as exc:
         message = f"{type(exc).__name__}: {exc}"
         report(log, "quote poll failed error=%s", message)
@@ -108,37 +177,24 @@ def ingest_watchlist_quotes(
         write_watermark(db, "quotes", "error", message[:500])
         return
     failed: list[str] = []
-    for ticker in tickers:
+    for sym in targets:
         try:
-            sym = db.get(Symbol, ticker)
-            board = sym.board if sym else None
-            quote = client.latest_quote(ticker, board_id=board or None)
-            row = db.get(QuoteSnapshot, ticker)
-            if row is None:
-                db.add(
-                    QuoteSnapshot(
-                        ticker=ticker,
-                        last=quote.last,
-                        ref=quote.ref,
-                        ceiling=quote.ceiling,
-                        floor=quote.floor,
-                        time=datetime.now(timezone.utc).replace(tzinfo=None),
-                        source="dnse",
-                    )
-                )
+            if sym.type == "index":
+                bar = _index_bar(client, sym.ticker, now.date())
+                if bar is None or bar.close <= 0:
+                    continue
+                _save_snapshot(db, sym.ticker, bar.close, None, None, None)
+                apply_quote_candle(db, sym.ticker, bar.close, now.date(), volume=bar.volume)
             else:
-                row.last = quote.last
-                row.ref = quote.ref
-                row.ceiling = quote.ceiling
-                row.floor = quote.floor
-                row.time = datetime.now(timezone.utc).replace(tzinfo=None)
-            if quote.last:
-                apply_quote_candle(db, ticker, quote.last, now.date())
+                quote = client.latest_quote(sym.ticker, board_id=sym.board or None)
+                _save_snapshot(db, sym.ticker, quote.last, quote.ref, quote.ceiling, quote.floor)
+                if quote.last:
+                    apply_quote_candle(db, sym.ticker, quote.last, now.date(), volume=quote.volume)
             db.commit()
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"
-            report(log, "quote poll ticker=%s outcome=error error=%s", ticker, message)
+            report(log, "quote poll ticker=%s outcome=error error=%s", sym.ticker, message)
             db.rollback()
-            failed.append(f"{ticker} {message}")
+            failed.append(f"{sym.ticker} {message}")
     note = "; ".join(failed)[:500]
     write_watermark(db, "quotes", "ok", note)

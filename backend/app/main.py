@@ -1,7 +1,6 @@
 from contextlib import asynccontextmanager
+from threading import Event, Thread
 
-from apscheduler.schedulers.background import BackgroundScheduler
-from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -9,6 +8,7 @@ from app.config import get_settings
 from app.db import SessionLocal
 from app.jobs.evaluate_alerts import evaluate_alerts
 from app.jobs.ingest import ingest_watchlist_quotes
+from app.jobs.quote_clock import run_quote_clock
 from app.log import get_logger, report
 from app.routers import alerts, annotations, bars, company, market, meta, paper, patterns, symbols, watchlist
 
@@ -35,18 +35,15 @@ def _run_quotes() -> None:
 async def lifespan(_app: FastAPI):
     import os
 
-    scheduler = None
+    stop_quotes = Event()
+    worker = None
     if os.environ.get("FINMON_TESTING") != "1":
-        scheduler = BackgroundScheduler(timezone="Asia/Ho_Chi_Minh")
-        scheduler.add_job(
-            _run_quotes,
-            CronTrigger(minute="0,30", hour="9-14", day_of_week="mon-fri", timezone="Asia/Ho_Chi_Minh"),
-        )
-        scheduler.add_job(_run_quotes, CronTrigger(hour=15, minute=0, day_of_week="mon-fri", timezone="Asia/Ho_Chi_Minh"))
-        scheduler.start()
+        worker = Thread(target=run_quote_clock, args=(stop_quotes, _run_quotes), name="quote-clock", daemon=True)
+        worker.start()
     yield
-    if scheduler is not None:
-        scheduler.shutdown(wait=False)
+    stop_quotes.set()
+    if worker is not None:
+        worker.join(timeout=2)
 
 
 def create_app() -> FastAPI:

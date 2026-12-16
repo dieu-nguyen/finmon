@@ -282,6 +282,15 @@ def test_quote_candle_tracks_sampled_last_and_keeps_open(db):
     assert candle.high == 93_000
     assert candle.low == 91_000
     assert candle.close == 92_000
+    apply_quote_candle(db, "VCB", 92_000, today, volume=1_000)
+    db.commit()
+    db.refresh(candle)
+    assert candle.volume == 1_000
+    apply_quote_candle(db, "VCB", 94_000, today, volume=2_500)
+    db.commit()
+    db.refresh(candle)
+    assert candle.volume == 2_500
+    assert candle.open == 90_000
 
 
 def test_quote_poll_does_not_change_dnse_bar(db):
@@ -335,6 +344,49 @@ def test_one_quote_error_keeps_the_other_ticker(db):
     assert mark.status == "ok"
     assert "ACB" in mark.message
     assert "RuntimeError" in mark.message
+
+
+def test_quote_poll_updates_indexes_pins_then_the_rest(db):
+    rows = [
+        ("ACB", "stock", "HNX"),
+        ("VN30", "index", "HOSE"),
+        ("VCB", "stock", "HOSE"),
+        ("BOND", "bond", "HCX"),
+        ("VNINDEX", "index", "HOSE"),
+        ("FUT", "futures", "DVX"),
+    ]
+    for ticker, typ, board in rows:
+        db.add(Symbol(ticker=ticker, name=ticker, board=board, type=typ, listed=True))
+    db.add(WatchlistItem(ticker="VCB", position=0))
+    db.commit()
+    seen: list[str] = []
+    today = datetime.now(ICT).date()
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            seen.append(symbol)
+            from app.clients.dnse import Quote
+
+            return Quote(ticker=symbol, last=99_000, ref=90_000, volume=1_200)
+
+        def ohlc(self, symbol, from_ts, to_ts, market_type="stock", resolution="1D"):
+            seen.append(symbol)
+            from app.clients.dnse import OhlcvBar
+
+            return [OhlcvBar(ticker=symbol, date=today, open=100, high=110, low=90, close=105, volume=50_000)]
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True)
+    assert seen == ["VNINDEX", "VN30", "VCB", "ACB"]
+    index = db.scalar(select(DailyBar).where(DailyBar.ticker == "VNINDEX", DailyBar.date == today))
+    assert index.source == "quote"
+    assert index.close == 105
+    assert index.volume == 50_000
+    stock = db.scalar(select(DailyBar).where(DailyBar.ticker == "ACB", DailyBar.date == today))
+    assert stock.volume == 1_200
+    assert db.get(QuoteSnapshot, "BOND") is None
 
 
 def test_duplicate_date_in_one_chunk_keeps_last_bar(db):

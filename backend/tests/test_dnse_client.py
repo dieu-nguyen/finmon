@@ -67,6 +67,14 @@ def test_parse_quote_from_trades_match_price():
     assert q.board == "G1"
 
 
+def test_parse_quote_scales_traded_volume_to_ohlc_units():
+    q = parse_quote(
+        {"trades": [{"boardId": "G1", "matchPrice": 47.25, "totalVolumeTraded": 366770}]},
+        "VCB",
+    )
+    assert q.volume == 3_667_700
+
+
 def test_parse_quote_quotes_without_last_is_zero():
     q = parse_quote(
         {"quotes": [{"boardId": "G1", "bid": [{"price": 72, "quantity": 1}]}]},
