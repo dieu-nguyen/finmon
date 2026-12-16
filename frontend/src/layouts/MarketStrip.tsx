@@ -171,7 +171,7 @@ export function SessionMark({ asOf, now = new Date() }: { asOf: string | null; n
         Market {phase}
       </span>
       <span className="session-date" data-testid="session-date">
-        {asOf ?? "—"}
+        last stored bar until <span className="session-asof">{asOf ?? "—"}</span>
       </span>
     </div>
   );
