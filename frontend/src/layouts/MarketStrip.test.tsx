@@ -67,7 +67,7 @@ describe("market strip", () => {
     expect(screen.getByText(/154 down/)).toBeInTheDocument();
     expect(screen.getByText(/70 flat/)).toBeInTheDocument();
     expect(screen.queryByText("HOSE value")).not.toBeInTheDocument();
-    expect(screen.getByTestId("session-date")).toHaveTextContent("2026-10-23");
+    expect(screen.getByTestId("session-date")).toHaveTextContent("last stored bar until 2026-10-23");
     expect(screen.getByTestId("session-phase")).toHaveTextContent(/^Market (Open|Lunch|Auction|Closed)$/);
     expect(screen.queryByRole("button", { name: "7 sessions" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "30 sessions" })).not.toBeInTheDocument();

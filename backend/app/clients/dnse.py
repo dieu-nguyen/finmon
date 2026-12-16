@@ -80,6 +80,7 @@ class Quote:
     floor: int | None = None
     time: datetime | None = None
     board: str = ""
+    volume: int | None = None
 
 
 def _pick(d: dict[str, Any], *keys: str) -> Any:
@@ -300,7 +301,16 @@ def parse_quote(payload: Any, ticker: str, *, is_index: bool = False) -> Quote:
         if _pick(raw, "floor", "floorPrice") is not None
         else None,
         board=board_from(raw),
+        volume=_trade_volume(raw),
     )
+
+
+def _trade_volume(raw: dict[str, Any]) -> int | None:
+    """DNSE `totalVolumeTraded` is one tenth of the OHLC `v` stored on daily bars."""
+    traded = _pick(raw, "totalVolumeTraded")
+    if traded is None:
+        return None
+    return int(float(traded) * 10)
 
 
 class DnseClient:
@@ -411,6 +421,7 @@ class DnseClient:
         last = 0
         ref = ceiling = floor = None
         board = ""
+        volume = None
         try:
             trade = parse_quote(
                 self._request("GET", f"/price/{symbol}/trades/latest", params=params).json(),
@@ -418,6 +429,7 @@ class DnseClient:
             )
             last = trade.last
             board = trade.board
+            volume = trade.volume
         except httpx.HTTPError as exc:
             warn(log, "dnse quote ticker=%s part=trades error=%s", symbol, type(exc).__name__)
         try:
@@ -430,6 +442,8 @@ class DnseClient:
             ceiling = quote.ceiling
             floor = quote.floor
             board = board or quote.board
+            if volume is None:
+                volume = quote.volume
         except httpx.HTTPError as exc:
             warn(log, "dnse quote ticker=%s part=quotes error=%s", symbol, type(exc).__name__)
         try:
@@ -439,6 +453,8 @@ class DnseClient:
             ceiling = extra.ceiling if extra.ceiling is not None else ceiling
             floor = extra.floor if extra.floor is not None else floor
             board = board or extra.board
+            if volume is None:
+                volume = extra.volume
         except httpx.HTTPError as exc:
             warn(log, "dnse quote ticker=%s part=secdef error=%s", symbol, type(exc).__name__)
         return Quote(
@@ -448,4 +464,5 @@ class DnseClient:
             ceiling=ceiling,
             floor=floor,
             board=board or (board_id or ""),
+            volume=volume,
         )
