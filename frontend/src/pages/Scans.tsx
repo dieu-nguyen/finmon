@@ -6,7 +6,6 @@ import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
 import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
-import { NamedMatchChart } from "./NamedMatchChart";
 import { formatScannedAt } from "../time";
 import {
   MATCH_PAGE_SIZE,
@@ -15,7 +14,6 @@ import {
   orderLookalikeHits,
   orderNamedHits,
   summarizeLookalikeHits,
-  summarizeNamedHits,
 } from "./namedSummary";
 
 const emptyForm = {
@@ -128,7 +126,6 @@ export function Scans() {
   const [appliedMatch, setAppliedMatch] = useState(defaultMatch);
   const [listedHits, setListedHits] = useState<ScanHit[] | null>(null);
   const [matchPage, setMatchPage] = useState(0);
-  const [chartHits, setChartHits] = useState<ScanHit[] | null>(null);
   const [namedReload, setNamedReload] = useState(0);
   const [lookTicker, setLookTicker] = useState("");
   const [appliedLook, setAppliedLook] = useState("");
@@ -168,13 +165,11 @@ export function Scans() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setChartHits(null);
     api
       .namedMatchList(appliedMatch.rightEdge == null ? "" : `?right_edge=${appliedMatch.rightEdge}`, { signal: ctrl.signal })
       .then((body) => {
         if (ctrl.signal.aborted) return;
         const stored = asScan(body);
-        setChartHits(stored.hits);
         setNamed(stored);
         if (!seededRun.current) {
           seededRun.current = true;
@@ -184,7 +179,6 @@ export function Scans() {
       })
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "AbortError") return;
-        if (!ctrl.signal.aborted) setChartHits([]);
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setNamedReady(true);
@@ -201,7 +195,6 @@ export function Scans() {
         .then((body) => {
           const stored = asScan(body);
           setNamed(stored);
-          setChartHits(stored.hits);
           if (!scanPending(stored.status)) {
             setScanning(false);
             if (stored.status === "failed") setErr(stored.error || "Scan failed");
@@ -341,7 +334,6 @@ export function Scans() {
 
   const scanDisabled = pickedPatterns.length === 0 || scanning || (scope === "subset" && pickedTickers.length === 0);
   const scopeText = named.scope === "subset" ? named.tickers.join(", ") || "Subset" : "All tickers";
-  const matchSummary = useMemo(() => summarizeNamedHits(chartHits ?? []), [chartHits]);
   const lookSpread = useMemo(() => summarizeLookalikeHits(hits?.kind === "named" ? [] : (hits?.hits ?? [])), [hits]);
   const lookRows = useMemo(
     () => filterLookalikeHits(orderLookalikeHits(hits?.kind === "named" ? [] : (hits?.hits ?? [])), appliedLook),
@@ -390,39 +382,6 @@ export function Scans() {
       <section className="scan-section" aria-label="Named patterns">
         <h2 className="section-label">Named patterns</h2>
         {named.errors && named.errors.length > 0 ? <Banner kind="warn">{faultText(named.errors)}</Banner> : null}
-        <section className="scan-overview" aria-label="Named pattern summary">
-          {!namedReady || chartHits == null ? (
-            <EmptyState text="Loading" />
-          ) : matchSummary.length === 0 ? (
-            <EmptyState text="No named pattern matches" />
-          ) : (
-            <>
-              <NamedMatchChart rows={matchSummary} />
-              <div className="scan-counts">
-              <Table className="heads-up" aria-label="Pattern counts">
-                <thead>
-                  <tr>
-                    <th>Pattern</th>
-                    <th className="num">Forming</th>
-                    <th className="num">Confirmed</th>
-                    <th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matchSummary.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.name}</td>
-                      <td className="num">{row.forming}</td>
-                      <td className="num">{row.confirmed}</td>
-                      <td className="num">{row.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-              </div>
-            </>
-          )}
-        </section>
         <div className="scan-action">
         <div className="scan-bar">
           <label className="field">
@@ -596,7 +555,13 @@ export function Scans() {
                 {matchPageRows.map((hit) => (
                   <tr key={`${hit.run_id ?? ""}-${hit.ticker}-${hit.pattern ?? ""}`}>
                     <td className="ticker-cell">
-                      <Link to={`/symbol/${hit.ticker}?pattern=${hit.pattern ?? ""}`}>{hit.ticker}</Link>
+                      <Link
+                        to={`/symbol/${hit.ticker}?pattern=${hit.pattern ?? ""}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {hit.ticker}
+                      </Link>
                     </td>
                     <td>{hit.name}</td>
                     <td className="num">
