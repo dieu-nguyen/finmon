@@ -34,7 +34,7 @@ from app.schemas import (
     PatternOut,
     ScanFaultOut,
 )
-from app.routers.symbols import _change
+from app.routers.symbols import _change, session_today
 
 router = APIRouter(prefix="/api")
 log = get_logger("finmon.scan")
@@ -351,9 +351,13 @@ def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None,
         bars = sorted(grouped.get(ticker, []), key=lambda item: item[0], reverse=True)
         snap = snaps.get(ticker)
         volume = bars[0][2] if bars else None
+        today = session_today()
         if snap is not None:
             last: int | None = snap.last
-            prev = bars[0][1] if bars else None
+            if bars and bars[0][0] == today:
+                prev = bars[1][1] if len(bars) > 1 else None
+            else:
+                prev = bars[0][1] if bars else None
         else:
             last = bars[0][1] if bars else None
             prev = bars[1][1] if len(bars) > 1 else None
