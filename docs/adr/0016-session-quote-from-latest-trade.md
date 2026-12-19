@@ -17,7 +17,7 @@ A trade whose time is not today is dropped, the same as no response. Last price 
 
 The job writes `quote_snapshot.last` and today's `daily_bar` row with `source=quote`: open, high, low, close, and volume from that result. A later pass keeps the higher high and the lower low, and replaces close and volume. A `source=dnse` bar for today is left unchanged. Reference, ceiling, and floor are not fetched.
 
-Change is today's last price against the previous session's close. If there is no trade today, last equals that close and the change is 0%. The row shows the newest bar's volume. The market list sorts by the average volume of each ticker's latest 7 stored bars.
+Change is today's last price against the previous session's close. If there is no trade today, last equals that close and the change is 0%. The row shows the newest bar's volume. The market list sorts by the average volume of each ticker's latest 7 stored bars. That average is a per-ticker read of those 7 bars on `uq_daily_bar_ticker_date`, not a window over every stored bar.
 
 Indexes still use `/price/ohlc` for the session day, because the trade endpoint is empty for an index. The 16:30 backfill is unchanged.
 
