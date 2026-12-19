@@ -302,11 +302,10 @@ def test_quote_poll_does_not_change_dnse_bar(db):
 
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path.endswith("/trades/latest"):
-            return httpx.Response(200, json={"trades": [{"matchPrice": 99, "boardId": "G1"}]})
-        if request.url.path.endswith("/quotes/latest"):
-            return httpx.Response(200, json={"quotes": [{"refPrice": 90, "ceilingPrice": 96, "floorPrice": 84}]})
-        if request.url.path.endswith("/secdef"):
-            return httpx.Response(200, json={"quotes": [{"refPrice": 90}]})
+            return httpx.Response(
+                200,
+                json={"trades": [{"matchPrice": 99, "boardId": "G1", "time": f"{today.isoformat()} 10:00:00"}]},
+            )
         return httpx.Response(404)
 
     client = DnseClient(_settings(), transport=httpx.MockTransport(handler))
@@ -335,7 +334,7 @@ def test_one_quote_error_keeps_the_other_ticker(db):
                 raise RuntimeError("acb down")
             from app.clients.dnse import Quote
 
-            return Quote(ticker=symbol, last=99_000, ref=90_000, ceiling=96_000, floor=84_000, board="G1")
+            return Quote(ticker=symbol, last=99_000, time=datetime.now(ICT), board="G1")
 
     ingest_watchlist_quotes(db, _settings(), Client(), force=True)
     assert db.get(QuoteSnapshot, "VCB").last == 99_000
@@ -370,7 +369,7 @@ def test_quote_poll_updates_indexes_pins_then_the_rest(db):
             seen.append(symbol)
             from app.clients.dnse import Quote
 
-            return Quote(ticker=symbol, last=99_000, ref=90_000, volume=1_200)
+            return Quote(ticker=symbol, last=99_000, volume=1_200, time=datetime.now(ICT), open=98_000, high=100_000, low=97_000)
 
         def ohlc(self, symbol, from_ts, to_ts, market_type="stock", resolution="1D"):
             seen.append(symbol)
@@ -564,3 +563,88 @@ def test_paced_client_waits_for_429_reset_without_30s_cap():
     assert calls["n"] == 2
     assert sum(slept) >= 90
     assert max(slept) <= 1.0
+
+
+def test_stale_trade_uses_previous_close_and_zero_volume(db):
+    today = datetime.now(ICT).date()
+    yesterday = today - timedelta(days=1)
+    db.add(Symbol(ticker="APF", name="APF", board="UPX", type="stock", listed=True))
+    db.add(_bar("APF", yesterday, close=42_500))
+    db.commit()
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            from app.clients.dnse import Quote
+
+            return Quote(
+                ticker=symbol,
+                last=42_400,
+                volume=4_300,
+                time=datetime(yesterday.year, yesterday.month, yesterday.day, 11, 14),
+                open=42_400,
+                high=42_400,
+                low=42_400,
+            )
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True)
+    snap = db.get(QuoteSnapshot, "APF")
+    candle = db.scalar(select(DailyBar).where(DailyBar.ticker == "APF", DailyBar.date == today))
+    assert snap.last == 42_500
+    assert candle.close == 42_500
+    assert candle.volume == 0
+    assert candle.open == 42_500
+
+
+def test_failed_trade_call_leaves_the_stored_quote(db):
+    today = datetime.now(ICT).date()
+    db.add(Symbol(ticker="VCB", name="Vietcombank", board="HOSE", type="stock", listed=True))
+    db.add(_bar("VCB", today - timedelta(days=1), close=90_000))
+    db.add(QuoteSnapshot(ticker="VCB", last=91_000, source="dnse"))
+    db.commit()
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            raise RuntimeError("dnse down")
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True)
+    assert db.get(QuoteSnapshot, "VCB").last == 91_000
+    assert db.scalar(select(DailyBar).where(DailyBar.ticker == "VCB", DailyBar.date == today)) is None
+
+
+def test_today_trade_stores_session_ohlc(db):
+    today = datetime.now(ICT).date()
+    db.add(Symbol(ticker="VNM", name="Vinamilk", board="HOSE", type="stock", listed=True))
+    db.add(_bar("VNM", today - timedelta(days=1), close=51_800))
+    db.commit()
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            from app.clients.dnse import Quote
+
+            return Quote(
+                ticker=symbol,
+                last=52_800,
+                volume=822_800,
+                time=datetime.now(ICT),
+                open=52_000,
+                high=53_200,
+                low=52_000,
+            )
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True)
+    candle = db.scalar(select(DailyBar).where(DailyBar.ticker == "VNM", DailyBar.date == today))
+    assert candle.open == 52_000
+    assert candle.high == 53_200
+    assert candle.low == 52_000
+    assert candle.close == 52_800
+    assert candle.volume == 822_800
+    assert db.get(QuoteSnapshot, "VNM").last == 52_800

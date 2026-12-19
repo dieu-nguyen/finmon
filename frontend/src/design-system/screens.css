@@ -726,20 +726,6 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
 }
 .scans-page { min-width: 0; max-width: 100%; }
 .scan-tabs { margin-bottom: var(--space-3); }
-.scan-overview {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(220px, 300px);
-  gap: var(--space-3);
-  align-items: start;
-  margin-bottom: var(--space-3);
-}
-.scan-counts {
-  max-height: 160px;
-  overflow: auto;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg);
-}
 .scan-action {
   min-width: 0;
   margin-bottom: var(--space-3);
@@ -762,9 +748,6 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   margin-bottom: 0;
-}
-@media (max-width: 800px) {
-  .scan-overview { grid-template-columns: minmax(0, 1fr); }
 }
 .section-label {
   margin: 0 0 var(--space-3);

@@ -23,7 +23,10 @@ def test_ingest_mocked(db):
         if path.endswith("/ohlc"):
             return httpx.Response(200, json=load_fixture("dnse_ohlc.json"))
         if path.endswith("/trades/latest"):
-            return httpx.Response(200, json={"trades": [{"matchPrice": 92.6, "boardId": "G1"}]})
+            return httpx.Response(
+                200,
+                json={"trades": [{"matchPrice": 92.6, "boardId": "G1", "time": date.today().isoformat() + " 10:00:00"}]},
+            )
         if path.endswith("/quotes/latest"):
             if request.url.params.get("boardId") in {"HOSE", "HNX", "UPCOM"}:
                 return httpx.Response(404, json={"errorCode": 404, "message": "not found boardId"})
@@ -86,3 +89,76 @@ def test_symbols_api_seeded(client, db):
     health = client.get("/api/health")
     assert health.status_code == 200
     assert "dnse_configured" in health.json()
+
+
+def test_change_uses_previous_session_close(client, db):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from app.models import QuoteSnapshot
+
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    db.add(Symbol(ticker="DCL", name="Duoc Cuu Long", board="HOSE", type="stock", listed=True))
+    db.add(
+        DailyBar(
+            ticker="DCL",
+            date=today.fromordinal(today.toordinal() - 1),
+            open=9800,
+            high=9900,
+            low=9700,
+            close=9820,
+            volume=100,
+            value=0,
+            source="dnse",
+        )
+    )
+    db.add(
+        DailyBar(
+            ticker="DCL",
+            date=today,
+            open=9820,
+            high=10500,
+            low=9820,
+            close=10500,
+            volume=200,
+            value=0,
+            source="quote",
+        )
+    )
+    db.add(QuoteSnapshot(ticker="DCL", last=10500, source="dnse"))
+    db.commit()
+    row = client.get("/api/symbols/DCL").json()
+    assert row["last"] == 10500
+    assert row["volume"] == 200
+    assert abs(row["change"] - ((10500 - 9820) / 9820 * 100)) < 1e-6
+
+
+def test_market_list_sorts_by_seven_session_average_volume(client, db):
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    today = datetime.now(ZoneInfo("Asia/Ho_Chi_Minh")).date()
+    db.add(Symbol(ticker="AAA", name="High average", board="HOSE", type="stock", listed=True))
+    db.add(Symbol(ticker="BBB", name="High today", board="HOSE", type="stock", listed=True))
+    for offset in range(7):
+        day = today - timedelta(days=offset)
+        db.add(DailyBar(ticker="AAA", date=day, open=1, high=1, low=1, close=1, volume=200, value=0, source="dnse"))
+        db.add(
+            DailyBar(
+                ticker="BBB",
+                date=day,
+                open=1,
+                high=1,
+                low=1,
+                close=1,
+                volume=1000 if offset == 0 else 1,
+                value=0,
+                source="dnse",
+            )
+        )
+    db.commit()
+    tickers = [row["ticker"] for row in client.get("/api/symbols").json()["items"]]
+    assert tickers[:2] == ["AAA", "BBB"]
+    shown = {row["ticker"]: row["volume"] for row in client.get("/api/symbols").json()["items"]}
+    assert shown["BBB"] == 1000
+    assert shown["AAA"] == 200
