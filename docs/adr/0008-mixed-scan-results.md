@@ -3,7 +3,7 @@
 Status: accepted
 Date: 2026-10-11
 
-The match-list order in the consequences is superseded. The Scans match list puts pinned watchlist symbols first, then trading volume descending, then ticker.
+The match-list order in the consequences is superseded. The Scans match list puts pinned watchlist symbols first, then the average volume of each hit ticker's 3 newest stored bars, descending, then ticker. The row still shows the newest bar's volume. That average is read only for the hit tickers, and it is not stored.
 
 ## Context
 
@@ -15,4 +15,4 @@ Named results are one combined list. Both screens read it from `scan_run` and `s
 
 ## Consequences
 
-The Scans page and the symbol Scan tab read this same list. On Scans, the summary chart uses the right-edge session count only. The match list can also narrow by state (all, forming, or confirmed), pattern, and ticker. The page still does not replay the universe: the right-edge check counts `daily_bar` dates after the hit's anchor for those hit tickers only. Matches pages the narrowed list, 20 rows. Pinned watchlist symbols come first, then trading volume descending, then ticker. The symbol Scan tab lists the pairs for that symbol. An empty combined list is an empty state. Build spec: `docs/pattern-compare.md`.
+The Scans page and the symbol Scan tab read this same list. On Scans, the summary chart uses the right-edge session count only. The match list can also narrow by state (all, forming, or confirmed), pattern, and ticker. The page still does not replay the universe: the right-edge check counts `daily_bar` dates after the hit's anchor for those hit tickers only. Matches pages the narrowed list, 20 rows. Pinned watchlist symbols come first, then the average volume of each hit ticker's 3 newest stored bars, descending, then ticker. The row still shows the newest bar's volume. The symbol Scan tab lists the pairs for that symbol. An empty combined list is an empty state. Build spec: `docs/pattern-compare.md`.
