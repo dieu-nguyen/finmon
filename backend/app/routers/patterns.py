@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.log import get_logger, report
+from app.jobs.pattern_history import chart_span, choose_examples
 from app.jobs.pattern_scan import (
     LookalikeScanFailed,
     NamedScanFailed,
@@ -19,7 +20,17 @@ from app.jobs.pattern_scan import (
     latest_named_run,
     trigger_named_ticker,
 )
-from app.models import CompanyCache, DailyBar, PatternDef, QuoteSnapshot, ScanHit, ScanRun, Symbol, WatchlistItem
+from app.models import (
+    CompanyCache,
+    DailyBar,
+    PatternDef,
+    PatternVideo,
+    QuoteSnapshot,
+    ScanHit,
+    ScanRun,
+    Symbol,
+    WatchlistItem,
+)
 from app.patterns.named import PATTERN_LABELS, PATTERNS
 from app.schemas import (
     CatalogItem,
@@ -31,7 +42,10 @@ from app.schemas import (
     NamedMatchOut,
     NamedTickerIn,
     PatternIn,
+    PatternExampleOut,
+    PatternLessonOut,
     PatternOut,
+    PatternVideoOut,
     ScanFaultOut,
 )
 from app.routers.symbols import _change, session_today
@@ -660,6 +674,36 @@ def named_patterns(ticker: str, db: Session = Depends(get_db)) -> NamedCheckOut:
             for hit, anchor in zip(symbol_hits, anchors, strict=True)
         ],
     )
+
+
+@router.get("/pattern-lessons/{pattern}", response_model=PatternLessonOut)
+def pattern_lesson(pattern: str, db: Session = Depends(get_db)) -> PatternLessonOut:
+    if pattern not in PATTERNS:
+        raise HTTPException(404, "unknown pattern")
+    examples = []
+    for hit in choose_examples(db, pattern):
+        dates = list(db.scalars(select(DailyBar.date).where(DailyBar.ticker == hit.ticker).order_by(DailyBar.date)).all())
+        chart_from, chart_to = chart_span(dates, hit.window_start, hit.window_end)
+        symbol = db.get(Symbol, hit.ticker)
+        examples.append(
+            PatternExampleOut(
+                ticker=hit.ticker,
+                name=symbol.name if symbol is not None else hit.ticker,
+                score=hit.score,
+                state=hit.state,
+                window_start=hit.window_start,
+                window_end=hit.window_end,
+                swings=hit.swings or {},
+                volume_avg=hit.volume_avg,
+                chart_from=chart_from,
+                chart_to=chart_to,
+            )
+        )
+    video_row = db.get(PatternVideo, pattern)
+    video = None
+    if video_row is not None:
+        video = PatternVideoOut(video_id=video_row.video_id, title=video_row.title, channel=video_row.channel)
+    return PatternLessonOut(pattern=pattern, examples=examples, video=video)
 
 
 @router.post("/symbols/{ticker}/named-patterns", response_model=NamedCheckOut)

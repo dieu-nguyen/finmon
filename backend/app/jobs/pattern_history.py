@@ -1,0 +1,223 @@
+"""One-time walk of stored daily bars for pattern education examples.
+
+The live named scan keeps only a hit inside the last 10 sessions. This job
+slides that same detector across earlier windows and stores each distinct
+shape in pattern_history_hit. It does not write scan_hit.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from datetime import date, datetime, timezone
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session
+
+from app.db import SessionLocal
+from app.log import get_logger
+from app.models import DailyBar, PatternHistoryHit, PatternHistoryRun, Symbol
+from app.patterns.named import FRESH_SESSIONS, PATTERNS, detect, pattern_lookback
+from app.patterns.windows import Window
+
+log = get_logger("finmon.scan")
+
+_BOARDS = ("HOSE", "HNX", "UPCOM", "UPX")
+EXAMPLE_COUNT = 2
+_CHART_BEFORE = 15
+_CHART_AFTER = 25
+_VOLUME_SESSIONS = 3
+
+
+def shape_key(swings: dict | None) -> str:
+    points = (swings or {}).get("points") or []
+    return "|".join(f"{point.get('role')}:{point.get('date')}" for point in points)
+
+
+def _better(candidate: dict, current: dict) -> bool:
+    if candidate["state"] == "confirmed" and current["state"] != "confirmed":
+        return True
+    if candidate["state"] != "confirmed" and current["state"] == "confirmed":
+        return False
+    if candidate["window_end"] != current["window_end"]:
+        return candidate["window_end"] > current["window_end"]
+    return candidate["score"] > current["score"]
+
+
+def _window_at(bars: list[DailyBar], end: int, length: int) -> Window:
+    chosen = bars[end - length : end]
+    return Window(
+        closes=[float(item.close) for item in chosen],
+        window_start=chosen[0].date,
+        window_end=chosen[-1].date,
+        highs=[float(item.high) for item in chosen],
+        lows=[float(item.low) for item in chosen],
+        dates=[item.date for item in chosen],
+    )
+
+
+def walk_ticker(bars: list[DailyBar], pattern: str) -> list[dict]:
+    """Return one stored row per distinct shape on this ticker."""
+    length = pattern_lookback(pattern)
+    if len(bars) < length:
+        return []
+    found: dict[str, dict] = {}
+    for end in range(length, len(bars) + 1):
+        hit = detect(_window_at(bars, end, length), pattern)
+        if hit is None:
+            continue
+        key = shape_key(hit.swings)
+        if not key:
+            continue
+        row = {
+            "score": hit.score,
+            "state": hit.state,
+            "window_start": hit.window_start,
+            "window_end": hit.window_end,
+            "swings": hit.swings,
+            "shape_key": key,
+        }
+        current = found.get(key)
+        if current is None or _better(row, current):
+            found[key] = row
+    return list(found.values())
+
+
+def volume_avg_at(bars: list[DailyBar], window_end: date) -> float | None:
+    chosen = [bar for bar in bars if bar.date <= window_end][-_VOLUME_SESSIONS:]
+    if not chosen:
+        return None
+    return sum(int(bar.volume) for bar in chosen) / len(chosen)
+
+
+def _eligible_tickers(db: Session) -> list[str]:
+    rows = db.scalars(
+        select(Symbol.ticker)
+        .where(
+            Symbol.listed.is_(True),
+            Symbol.type.in_(("stock", "etf")),
+            Symbol.board.in_(_BOARDS),
+        )
+        .order_by(Symbol.ticker)
+    ).all()
+    return list(rows)
+
+
+def _bars_for(db: Session, ticker: str) -> list[DailyBar]:
+    return list(db.scalars(select(DailyBar).where(DailyBar.ticker == ticker).order_by(DailyBar.date)).all())
+
+
+def run_history_scan(db: Session, pattern: str) -> PatternHistoryRun:
+    if pattern not in PATTERNS:
+        raise ValueError(pattern)
+    run = PatternHistoryRun(
+        pattern=pattern,
+        started_at=datetime.now(timezone.utc).replace(tzinfo=None),
+        status="running",
+        hit_count=0,
+    )
+    db.add(run)
+    db.commit()
+    db.refresh(run)
+    db.execute(delete(PatternHistoryHit).where(PatternHistoryHit.pattern == pattern))
+    stored = 0
+    try:
+        for ticker in _eligible_tickers(db):
+            bars = _bars_for(db, ticker)
+            for row in walk_ticker(bars, pattern):
+                db.add(
+                    PatternHistoryHit(
+                        run_id=run.id,
+                        pattern=pattern,
+                        ticker=ticker,
+                        score=row["score"],
+                        state=row["state"],
+                        window_start=row["window_start"],
+                        window_end=row["window_end"],
+                        swings=row["swings"],
+                        shape_key=row["shape_key"],
+                        volume_avg=volume_avg_at(bars, row["window_end"]),
+                        sessions_after=sum(1 for bar in bars if bar.date > row["window_end"]),
+                    )
+                )
+                stored += 1
+            db.commit()
+        run.status = "ok"
+        run.hit_count = stored
+        run.finished_at = datetime.now(timezone.utc).replace(tzinfo=None)
+        db.commit()
+        log.info("pattern history pattern=%s hits=%s", pattern, stored)
+    except Exception:
+        db.rollback()
+        run = db.get(PatternHistoryRun, run.id)
+        if run is not None:
+            run.status = "error"
+            run.finished_at = datetime.now(timezone.utc).replace(tzinfo=None)
+            db.commit()
+        raise
+    db.refresh(run)
+    return run
+
+
+def chart_span(dates: list[date], window_start: date, window_end: date) -> tuple[date, date]:
+    if not dates:
+        return window_start, window_end
+    start_i = next((i for i, day in enumerate(dates) if day >= window_start), 0)
+    end_i = next((i for i in range(len(dates) - 1, -1, -1) if dates[i] <= window_end), len(dates) - 1)
+    from_i = max(0, start_i - _CHART_BEFORE)
+    to_i = min(len(dates) - 1, end_i + _CHART_AFTER)
+    return dates[from_i], dates[to_i]
+
+
+def _ranked(db: Session, pattern: str, *, historical: bool) -> list[PatternHistoryHit]:
+    stmt = select(PatternHistoryHit).where(PatternHistoryHit.pattern == pattern)
+    if historical:
+        stmt = stmt.where(PatternHistoryHit.sessions_after >= FRESH_SESSIONS)
+    stmt = stmt.order_by(
+        PatternHistoryHit.score.desc(),
+        PatternHistoryHit.volume_avg.desc(),
+        PatternHistoryHit.ticker,
+        PatternHistoryHit.window_end,
+    ).limit(40)
+    return list(db.scalars(stmt).all())
+
+
+def choose_examples(db: Session, pattern: str, limit: int = EXAMPLE_COUNT) -> list[PatternHistoryHit]:
+    """Highest score, then the 3-session average volume stored with the hit."""
+    pool = _ranked(db, pattern, historical=True) or _ranked(db, pattern, historical=False)
+    chosen: list[PatternHistoryHit] = []
+    seen: set[str] = set()
+    for row in pool:
+        if row.ticker in seen:
+            continue
+        chosen.append(row)
+        seen.add(row.ticker)
+        if len(chosen) == limit:
+            return chosen
+    for row in pool:
+        if row in chosen:
+            continue
+        chosen.append(row)
+        if len(chosen) == limit:
+            break
+    return chosen
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m app.jobs.pattern_history")
+    parser.add_argument("--pattern", required=True)
+    args = parser.parse_args(argv)
+    db = SessionLocal()
+    try:
+        run = run_history_scan(db, args.pattern)
+    except ValueError:
+        print(f"unknown pattern {args.pattern}", file=sys.stderr)
+        return 2
+    finally:
+        db.close()
+    print(f"{run.pattern} {run.status} hits={run.hit_count}")
+    return 0 if run.status == "ok" else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

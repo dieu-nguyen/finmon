@@ -1,0 +1,86 @@
+from datetime import timedelta
+
+from sqlalchemy import func, select
+
+from app.jobs.pattern_history import choose_examples, run_history_scan, walk_ticker
+from app.models import DailyBar, PatternHistoryHit, PatternVideo, ScanHit
+from app.patterns.named import FRESH_SESSIONS, LOOKBACK
+from tests.test_named_patterns import _double_bottom, _ohlc
+from tests.test_pattern_compare import _symbol
+
+
+def _extend(ticker: str, window, extra: int, volume: int) -> list[DailyBar]:
+    rows = _ohlc(ticker, window)
+    for row in rows:
+        row.volume = volume
+    last = window.dates[-1]
+    close = int(window.closes[-1])
+    for step in range(1, extra + 1):
+        rows.append(
+            DailyBar(
+                ticker=ticker,
+                date=last + timedelta(days=step),
+                open=close,
+                high=close + 1,
+                low=close - 1,
+                close=close,
+                volume=volume,
+                value=0,
+                source="dnse",
+            )
+        )
+    return rows
+
+
+def test_history_walk_keeps_a_past_double_bottom_and_ignores_live_scan_hits(db):
+    window = _double_bottom(70, 78, 86)
+    db.add(_symbol("AAA"))
+    db.add_all(_extend("AAA", window, FRESH_SESSIONS + 5, 1000))
+    db.commit()
+
+    found = walk_ticker(list(db.scalars(select(DailyBar).where(DailyBar.ticker == "AAA").order_by(DailyBar.date))), "double_bottom")
+    assert found
+    assert all(row["state"] in {"forming", "confirmed"} for row in found)
+
+    run = run_history_scan(db, "double_bottom")
+    assert run.status == "ok"
+    assert run.hit_count >= 1
+    stored = db.scalars(select(PatternHistoryHit)).all()
+    assert stored
+    assert {row.pattern for row in stored} == {"double_bottom"}
+    assert db.scalar(select(func.count()).select_from(ScanHit)) == 0
+
+
+def test_lesson_examples_sort_by_score_then_three_day_volume(client, db):
+    high = _double_bottom(70, 78, 86)
+    db.add(_symbol("AAA", name="High volume"))
+    db.add(_symbol("BBB", name="Low volume"))
+    db.add_all(_extend("AAA", high, FRESH_SESSIONS + 8, 5000))
+    db.add_all(_extend("BBB", high, FRESH_SESSIONS + 8, 100))
+    db.add(
+        PatternVideo(
+            pattern="double_bottom",
+            video_id="vU3wG90nwd4",
+            title="Double Bottom Patterns Explained: Know Your Ws in Trading",
+            channel="Stopsavingcom",
+        )
+    )
+    db.commit()
+    run_history_scan(db, "double_bottom")
+
+    chosen = choose_examples(db, "double_bottom")
+    assert [row.ticker for row in chosen] == ["AAA", "BBB"]
+    assert chosen[0].score == chosen[1].score
+    assert chosen[0].volume_avg > chosen[1].volume_avg
+
+    body = client.get("/api/pattern-lessons/double_bottom").json()
+    assert body["pattern"] == "double_bottom"
+    assert [row["ticker"] for row in body["examples"]] == ["AAA", "BBB"]
+    assert body["examples"][0]["chart_from"] <= body["examples"][0]["window_start"]
+    assert body["examples"][0]["chart_to"] >= body["examples"][0]["window_end"]
+    assert body["video"]["video_id"] == "vU3wG90nwd4"
+    assert LOOKBACK == 90
+
+
+def test_unknown_pattern_lesson_is_404(client):
+    assert client.get("/api/pattern-lessons/not_a_pattern").status_code == 404

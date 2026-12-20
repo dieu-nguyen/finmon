@@ -1,0 +1,77 @@
+import { render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { PatternLesson } from "./PatternLesson";
+
+vi.mock("../chart/DailyChart", () => ({
+  DailyChart: ({ ticker }: { ticker: string }) => <div data-testid="daily-chart">{ticker}</div>,
+}));
+
+function renderLesson(id = "double_bottom") {
+  return render(
+    <MemoryRouter initialEntries={[`/patterns/${id}`]}>
+      <Routes>
+        <Route path="/patterns/:patternId" element={<PatternLesson />} />
+      </Routes>
+    </MemoryRouter>,
+  );
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("Pattern lesson", () => {
+  it("explains the double bottom and shows history examples and the video", async () => {
+    const fetchMock = vi.fn((input: RequestInfo) => {
+      const url = String(input);
+      if (url === "/api/pattern-lessons/double_bottom") {
+        return Promise.resolve({
+          ok: true,
+          json: async () => ({
+            pattern: "double_bottom",
+            examples: [
+              {
+                ticker: "AAA",
+                name: "Example Co",
+                score: 0.91,
+                state: "confirmed",
+                window_start: "2024-01-02",
+                window_end: "2024-03-01",
+                swings: { pattern: "double_bottom", points: [{ role: "low", date: "2024-01-10", price: 10 }], neckline: [] },
+                volume_avg: 1200,
+                chart_from: "2023-12-01",
+                chart_to: "2024-04-01",
+              },
+            ],
+            video: {
+              video_id: "vU3wG90nwd4",
+              title: "Double Bottom Patterns Explained: Know Your Ws in Trading",
+              channel: "Stopsavingcom",
+            },
+          }),
+        } as Response);
+      }
+      if (url.startsWith("/api/symbols/AAA/bars")) {
+        return Promise.resolve({
+          ok: true,
+          json: async () => [{ date: "2024-01-02", open: 10, high: 11, low: 9, close: 10, volume: 100 }],
+        } as Response);
+      }
+      return Promise.reject(new Error(url));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderLesson();
+    expect(screen.getByRole("heading", { name: "Double bottom" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "What it means" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Trend" })).toBeInTheDocument();
+    expect(screen.getByText(/reversal/)).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "When to use it" })).toBeInTheDocument();
+    expect(await screen.findByRole("article", { name: "AAA example" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA");
+    await waitFor(() => expect(screen.getByTestId("daily-chart")).toHaveTextContent("AAA"));
+    const frame = screen.getByTitle("Double Bottom Patterns Explained: Know Your Ws in Trading");
+    expect(frame).toHaveAttribute("src", "https://www.youtube.com/embed/vU3wG90nwd4");
+  });
+});

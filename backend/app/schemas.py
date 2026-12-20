@@ -250,6 +250,31 @@ class PaperFillOut(BaseModel):
     created_at: datetime
 
 
+class PatternVideoOut(BaseModel):
+    video_id: str
+    title: str
+    channel: str = ""
+
+
+class PatternExampleOut(BaseModel):
+    ticker: str
+    name: str
+    score: float
+    state: str
+    window_start: date
+    window_end: date
+    swings: dict[str, Any]
+    volume_avg: float | None = None
+    chart_from: date
+    chart_to: date
+
+
+class PatternLessonOut(BaseModel):
+    pattern: str
+    examples: list[PatternExampleOut] = Field(default_factory=list)
+    video: PatternVideoOut | None = None
+
+
 class PaperAccountOut(BaseModel):
     starting_cash: int
     cash: int

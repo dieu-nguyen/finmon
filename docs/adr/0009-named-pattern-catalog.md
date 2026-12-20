@@ -30,7 +30,7 @@ The boundary rule is in code. Flat highs or lows use the 3% pair band. A side th
 
 Scans stay manual. This catalog is not hooked to backfill or the 30-minute job. There is no candlestick detector in this change.
 
-The Patterns page is the introduction. Each card has the shape, a schematic, and how to read forming versus confirmed. The teaching rank is a fixed 1–100. The four original patterns stay at the top of that list. Scan is enabled for every pattern this decision implements.
+The Patterns page is the catalog. Each card has the shape, a schematic, and how to read forming versus confirmed. The pattern name opens that pattern's education page (ADR 0018). The teaching rank is a fixed 1–100. The four original patterns stay at the top of that list. Scan is enabled for every pattern this decision implements.
 
 ## Consequences
 

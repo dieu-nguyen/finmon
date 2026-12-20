@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { Banner, Button, EmptyState, Input } from "../design-system";
 import { readFavoriteIds, visiblePatterns, writeFavoriteIds, type PatternGuide } from "../patterns/catalog";
@@ -62,7 +62,9 @@ export function Patterns() {
               <div className="pattern-card-top">
                 <PatternSchematic schematic={pattern.schematic} label={`${pattern.name} schematic`} />
                 <div>
-                  <h2>{pattern.name}</h2>
+                  <h2>
+                    <Link to={`/patterns/${pattern.id}`}>{pattern.name}</Link>
+                  </h2>
                   <p className="pattern-rank">
                     <span className="pattern-rank-kicker">Teaching rank</span>{" "}
                     <span className="pattern-rank-num">{pattern.rank}</span>
