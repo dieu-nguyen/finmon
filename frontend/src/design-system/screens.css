@@ -672,6 +672,11 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
 .scan-bar > button {
   flex: none;
 }
+.scan-ticker {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .scan-panel {
   display: flex;
   flex-direction: column;

@@ -170,12 +170,10 @@ describe("Scans named patterns", () => {
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
     fireEvent.click(namedAgain.getByRole("combobox", { name: "Patterns" }));
     fireEvent.click(within(namedAgain.getByRole("listbox", { name: "Patterns" })).getByRole("option", { name: "Double top" }));
-    fireEvent.click(namedAgain.getByRole("button", { name: "Remove All" }));
+    fireEvent.click(namedAgain.getByRole("checkbox", { name: "All" }));
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
 
-    fireEvent.click(namedAgain.getByRole("combobox", { name: "Tickers" }));
-    fireEvent.change(namedAgain.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
-    fireEvent.click(await screen.findByRole("option", { name: /VHM/ }));
+    fireEvent.change(namedAgain.getByRole("textbox", { name: "Scan ticker" }), { target: { value: "vhm" } });
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeEnabled();
     fireEvent.click(namedAgain.getByRole("button", { name: "Scan" }));
 
@@ -309,8 +307,8 @@ describe("Scans named patterns", () => {
 
     const named = within(await screen.findByRole("region", { name: "Named patterns" }));
     expect(await screen.findByText("No named pattern scan yet")).toBeInTheDocument();
-    const tickers = named.getByRole("combobox", { name: "Tickers" });
-    expect(tickers).toHaveTextContent("All");
+    expect(named.getByRole("checkbox", { name: "All" })).toBeChecked();
+    expect(named.getByRole("textbox", { name: "Scan ticker" })).toHaveValue("");
     expect(named.getByRole("button", { name: "Scan" })).toBeEnabled();
 
     fireEvent.click(named.getByRole("combobox", { name: "Patterns" }));
@@ -341,13 +339,9 @@ describe("Scans named patterns", () => {
     expect(posts[0]?.tickers).toEqual([]);
     expect(posts[0]?.patterns).toEqual(PATTERN_GUIDE.map((row) => row.id).filter((id) => id !== "cup_and_handle"));
 
-    fireEvent.click(named.getByRole("combobox", { name: "Tickers" }));
-    fireEvent.change(named.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
-    fireEvent.click(await screen.findByRole("option", { name: /VHM/ }));
-    fireEvent.keyDown(named.getByRole("combobox", { name: "Tickers" }), { key: "Escape" });
-    const tickerBox = named.getByRole("combobox", { name: "Tickers" });
-    expect(within(tickerBox).queryByText("All")).not.toBeInTheDocument();
-    expect(tickerBox).toHaveTextContent("VHM");
+    fireEvent.change(named.getByRole("textbox", { name: "Scan ticker" }), { target: { value: "VHM" } });
+    expect(named.getByRole("checkbox", { name: "All" })).not.toBeChecked();
+    expect(named.getByRole("textbox", { name: "Scan ticker" })).toHaveValue("VHM");
     fireEvent.click(named.getByRole("button", { name: "Scan" }));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1]?.scope).toBe("subset");

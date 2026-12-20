@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type NamedScan, type Pattern, type PatternCatalogItem, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
+import { api, type NamedScan, type Pattern, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
@@ -114,9 +114,7 @@ export function Scans() {
   const [namedReady, setNamedReady] = useState(false);
   const [pickedPatterns, setPickedPatterns] = useState<string[]>(scannablePatternIds);
   const [scope, setScope] = useState<"all" | "subset">("all");
-  const [pickedTickers, setPickedTickers] = useState<string[]>([]);
-  const [tickerQuery, setTickerQuery] = useState("");
-  const [tickerOptions, setTickerOptions] = useState<PatternCatalogItem[]>([]);
+  const [scanTicker, setScanTicker] = useState("");
   const [scanning, setScanning] = useState(false);
   const [lookScanning, setLookScanning] = useState(false);
   const [matchPattern, setMatchPattern] = useState("");
@@ -174,7 +172,7 @@ export function Scans() {
         if (!seededRun.current) {
           seededRun.current = true;
           setScope(stored.scope);
-          setPickedTickers(stored.tickers);
+          setScanTicker(stored.scope === "subset" ? stored.tickers.join(", ") : "");
         }
       })
       .catch((error: unknown) => {
@@ -286,32 +284,6 @@ export function Scans() {
     };
   }, [refQ]);
 
-  useEffect(() => {
-    const q = tickerQuery.trim();
-    if (!q) {
-      setTickerOptions([]);
-      return;
-    }
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams();
-      params.set("q", q);
-      params.set("type", "stock,etf");
-      params.set("limit", "50");
-      params.set("offset", "0");
-      api
-        .symbols(`?${params.toString()}`, { signal: ctrl.signal })
-        .then((page) => setTickerOptions(page.items.map((row) => ({ id: row.ticker, label: `${row.ticker} ${row.name}` }))))
-        .catch((error: unknown) => {
-          if (error instanceof Error && error.name === "AbortError") return;
-        });
-    }, 200);
-    return () => {
-      window.clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [tickerQuery]);
-
   function fill(row: Pattern) {
     setForm({
       name: row.name,
@@ -332,7 +304,11 @@ export function Scans() {
     setLookPage(0);
   }
 
-  const scanDisabled = pickedPatterns.length === 0 || scanning || (scope === "subset" && pickedTickers.length === 0);
+  const scanTickers = scanTicker
+    .split(/[\s,]+/)
+    .map((ticker) => ticker.trim().toUpperCase())
+    .filter(Boolean);
+  const scanDisabled = pickedPatterns.length === 0 || scanning || (scope === "subset" && scanTickers.length === 0);
   const scopeText = named.scope === "subset" ? named.tickers.join(", ") || "Subset" : "All tickers";
   const lookSpread = useMemo(() => summarizeLookalikeHits(hits?.kind === "named" ? [] : (hits?.hits ?? [])), [hits]);
   const lookRows = useMemo(
@@ -395,28 +371,36 @@ export function Scans() {
               all={{ mode: "select" }}
             />
           </label>
-          <label className="field">
-            Tickers
-            <MultiSelect
-              label="Tickers"
-              placeholder="Search tickers"
-              options={tickerOptions}
-              value={pickedTickers}
-              onChange={(ids) => {
-                setScope("subset");
-                setPickedTickers(ids);
-              }}
-              onQuery={setTickerQuery}
-              all={{
-                mode: "exclusive",
-                active: scope === "all",
-                onActiveChange: (active) => {
-                  setScope(active ? "all" : "subset");
-                  if (active) setPickedTickers([]);
-                },
-              }}
-            />
-          </label>
+          <div className="field">
+            <span>Ticker</span>
+            <div className="scan-ticker">
+              <label className="check-label">
+                <Checkbox
+                  checked={scope === "all"}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setScope("all");
+                      setScanTicker("");
+                      return;
+                    }
+                    setScope("subset");
+                  }}
+                />
+                All
+              </label>
+              <Input
+                aria-label="Scan ticker"
+                placeholder="Ticker"
+                value={scanTicker}
+                onChange={(event) => {
+                  const next = event.target.value.toUpperCase();
+                  setScanTicker(next);
+                  setScope(next.trim() ? "subset" : "all");
+                }}
+                style={{ width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              />
+            </div>
+          </div>
           <Button
             type="button"
             disabled={scanDisabled}
@@ -428,7 +412,7 @@ export function Scans() {
                 .runNamedScan({
                   patterns: pickedPatterns,
                   scope,
-                  tickers: scope === "subset" ? pickedTickers : [],
+                  tickers: scope === "subset" ? scanTickers : [],
                 })
                 .then((body) => {
                   const stored = asScan(body);
@@ -443,7 +427,7 @@ export function Scans() {
                   }));
                   setPickedPatterns(stored.patterns);
                   setScope(stored.scope);
-                  setPickedTickers(stored.tickers);
+                  setScanTicker(stored.scope === "subset" ? stored.tickers.join(", ") : "");
                   setMatchPage(0);
                   setNamedReload((value) => value + 1);
                   if (!scanPending(stored.status)) setScanning(false);
