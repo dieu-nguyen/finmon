@@ -539,11 +539,11 @@ export function Scans() {
                   <th className="num">Last</th>
                   <th className="num">Change</th>
                   <th className="num">Volume</th>
-                  <th>Industry</th>
-                  <th className="num">Market cap</th>
                   <th>Pattern</th>
                   <th>State</th>
                   <th className="num">Score</th>
+                  <th>Industry</th>
+                  <th className="num">Market cap</th>
                   <th>Age</th>
                   <th>As of</th>
                   <th>Run</th>
@@ -571,8 +571,6 @@ export function Scans() {
                       <ChangeCell value={hit.change} />
                     </td>
                     <td className="num">{formatDong(hit.volume)}</td>
-                    <td>{hit.industry || "—"}</td>
-                    <td className="num">{formatDong(hit.market_cap)}</td>
                     <td>{patternLabel(hit.pattern, patternOptions)}</td>
                     <td>{stateLabel(hit.state)}</td>
                     <td className="score-cell">
@@ -581,6 +579,8 @@ export function Scans() {
                         <span style={{ width: `${Math.max(0, Math.min(100, hit.score * 100))}%` }} />
                       </span>
                     </td>
+                    <td>{hit.industry || "—"}</td>
+                    <td className="num">{formatDong(hit.market_cap)}</td>
                     <td>
                       <AgeCell count={hit.sessions_behind} />
                     </td>

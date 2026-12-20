@@ -588,6 +588,27 @@ describe("Scans named patterns", () => {
     );
 
     const matches = within(await screen.findByRole("region", { name: "Named patterns" }));
+    expect(
+      within(matches.getByRole("table", { name: "Named matches" }))
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual([
+      "Ticker",
+      "Name",
+      "Last",
+      "Change",
+      "Volume",
+      "Pattern",
+      "State",
+      "Score",
+      "Industry",
+      "Market cap",
+      "Age",
+      "As of",
+      "Run",
+      "Scanned",
+      "",
+    ]);
     const tickers = () =>
       within(matches.getByRole("table", { name: "Named matches" }))
         .getAllByRole("row")
