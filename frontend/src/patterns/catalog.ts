@@ -747,12 +747,6 @@ export function writeFavoriteIds(ids: string[]): void {
   }
 }
 
-export function filterPatterns(rows: PatternGuide[], query: string): PatternGuide[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return rows;
-  return rows.filter((row) => `${row.name}\n${row.shape}\n${row.reading}`.toLowerCase().includes(q));
-}
-
 export function orderPatterns(rows: PatternGuide[], favoriteIds: readonly string[]): PatternGuide[] {
   const favorites = new Set(favoriteIds);
   return [...rows].sort((a, b) => {
@@ -763,8 +757,14 @@ export function orderPatterns(rows: PatternGuide[], favoriteIds: readonly string
   });
 }
 
-export function visiblePatterns(query: string, favoriteIds: readonly string[]): PatternGuide[] {
-  return orderPatterns(filterPatterns(PATTERN_GUIDE, query), favoriteIds);
+export function visiblePatterns(
+  query: string,
+  favoriteIds: readonly string[],
+  textOf: (row: PatternGuide) => string = (row) => `${row.name}\n${row.shape}\n${row.reading}`,
+): PatternGuide[] {
+  const q = query.trim().toLowerCase();
+  const rows = q ? PATTERN_GUIDE.filter((row) => textOf(row).toLowerCase().includes(q)) : PATTERN_GUIDE;
+  return orderPatterns(rows, favoriteIds);
 }
 
 /** Same catalog as the Patterns page, in teaching-rank order, for the scan filters. */

@@ -96,29 +96,68 @@ const VI: LessonCopy = {
   scanLabel: (name) => `Quét ${name}`,
 };
 
-export function lessonCopy(lang: PatternLang, patternId: string): LessonCopy {
-  if (lang === "vi" && patternId === "double_bottom") return VI;
+export function lessonCopy(lang: PatternLang, _patternId?: string): LessonCopy {
+  if (lang === "vi") return VI;
   return EN;
 }
 
-export type DoubleBottomVi = {
-  name: string;
-  shape: string;
-  reading: string;
-  meaning: string;
-  trend: string;
-  when: string;
+export type CatalogCopy = {
+  title: string;
+  note: string;
+  search: string;
+  placeholder: string;
+  rank: string;
+  howToRead: string;
+  favorite: string;
+  favorited: string;
+  scan: string;
+  scanning: string;
+  scanFailed: string;
+  noMatch: string;
+  unavailable: string;
+  favoriteLabel: (name: string, on: boolean) => string;
+  scanLabel: (name: string) => string;
+  schematic: (name: string) => string;
 };
 
-export const DOUBLE_BOTTOM_VI: DoubleBottomVi = {
-  name: "Hai đáy",
-  shape: "Hai đáy gần cùng một mức giá, có một nhịp hồi ở giữa.",
-  reading:
-    "Đường cổ là đỉnh giữa hai đáy. Đang hình thành nghĩa là cả hai đáy đã có và giá chưa đóng cửa vượt đỉnh đó. Đóng cửa vượt đường cổ nghĩa là nến đã kết thúc phía trên đường đó.",
-  meaning:
-    "Hai đáy là hình chữ W. Giá giảm về một đáy, hồi lên, rồi quay lại gần cùng mức đáy đó và giữ được. Đỉnh giữa hai đáy là đường cổ.",
-  trend:
-    "Mẫu này đi sau một nhịp giảm. Đây là mẫu đảo chiều: đà giảm đã chậm lại, và một lần đóng cửa trên đường cổ là dấu hiệu xu hướng tăng có thể bắt đầu. Khi đáy thứ hai đã có mà giá vẫn dưới đường cổ, mẫu này chưa báo lần đảo chiều đó.",
-  when:
-    "Dùng sau một nhịp giảm rõ, khi hai đáy nằm gần nhau và nhịp hồi ở giữa nhìn thấy được. Chỉ coi là xác nhận sau khi giá đóng cửa vượt đường cổ. Đáy thứ hai thủng sâu dưới đáy thứ nhất thì không phải mẫu này. Ứng dụng này khớp hai đáy trong biên 3%.",
+const CATALOG_EN: CatalogCopy = {
+  title: "Patterns",
+  note: "Well-known chart shapes. Teaching rank is how often the pattern is taught in standard technical-analysis references.",
+  search: "Search patterns",
+  placeholder: "Search name or description",
+  rank: "Teaching rank",
+  howToRead: "How to read. ",
+  favorite: "Favorite",
+  favorited: "Favorited",
+  scan: "Scan",
+  scanning: "Scanning",
+  scanFailed: "Scan failed",
+  noMatch: "No patterns match",
+  unavailable: "Not available yet",
+  favoriteLabel: (name, on) => (on ? `Favorited ${name}` : `Favorite ${name}`),
+  scanLabel: (name) => `Scan ${name}`,
+  schematic: (name) => `${name} schematic`,
 };
+
+const CATALOG_VI: CatalogCopy = {
+  title: "Mẫu hình",
+  note: "Các mẫu hình quen thuộc trên biểu đồ. Thứ hạng giảng dạy cho biết mẫu đó được dạy sớm và thường xuyên thế nào trong các tài liệu phân tích kỹ thuật chuẩn.",
+  search: "Tìm mẫu hình",
+  placeholder: "Tìm theo tên hoặc mô tả",
+  rank: "Thứ hạng giảng dạy",
+  howToRead: "Cách đọc. ",
+  favorite: "Yêu thích",
+  favorited: "Đã yêu thích",
+  scan: "Quét",
+  scanning: "Đang quét",
+  scanFailed: "Quét thất bại",
+  noMatch: "Không có mẫu hình khớp",
+  unavailable: "Chưa dùng được",
+  favoriteLabel: (name, on) => (on ? `Đã yêu thích ${name}` : `Yêu thích ${name}`),
+  scanLabel: (name) => `Quét ${name}`,
+  schematic: (name) => `Sơ đồ ${name}`,
+};
+
+export function catalogCopy(lang: PatternLang): CatalogCopy {
+  return lang === "vi" ? CATALOG_VI : CATALOG_EN;
+}

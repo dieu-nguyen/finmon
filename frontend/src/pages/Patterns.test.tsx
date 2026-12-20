@@ -118,6 +118,9 @@ describe("Patterns catalog", () => {
     renderPage();
     fireEvent.click(screen.getByRole("button", { name: "Chuyển sang tiếng Việt" }));
     expect(screen.getByRole("button", { name: "Switch to English" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mẫu hình" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Hai đáy" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Cờ tăng" })).toBeInTheDocument();
     expect(localStorage.getItem("finmon.pattern-lang")).toBe("vi");
   });
 

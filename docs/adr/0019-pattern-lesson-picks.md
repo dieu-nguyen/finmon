@@ -15,16 +15,18 @@ The pick uses the same rule as before. Prefer a match with at least 10 sessions 
 
 The history walk and the pick are manual. They are not part of the market scan, backfill, or the 30-minute job. Run them from `backend`, with that environment's virtualenv and database settings. A quarter later, walk the stored daily bars again and pick again. The walk replaces that pattern's history rows, then picks.
 
-Walk and pick:
+Walk and pick one pattern, or every named pattern:
 
 ```bash
 .venv/bin/python -m app.jobs.pattern_history --pattern double_bottom
+.venv/bin/python -m app.jobs.pattern_history --all
 ```
 
 Pick again from rows already stored, without walking the bars:
 
 ```bash
 .venv/bin/python -m app.jobs.pattern_history --pattern double_bottom --pick
+.venv/bin/python -m app.jobs.pattern_history --all --pick
 ```
 
 If the schema is behind, apply migrations first:

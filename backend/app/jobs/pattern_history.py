@@ -254,27 +254,33 @@ def choose_examples(db: Session, pattern: str, limit: int = EXAMPLE_COUNT) -> li
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.jobs.pattern_history")
-    parser.add_argument("--pattern", required=True)
+    parser.add_argument("--pattern", help="one pattern id, or omit it when --all is set")
+    parser.add_argument("--all", action="store_true", help="walk or pick every named pattern")
     parser.add_argument("--pick", action="store_true", help="mark lesson examples from stored rows, without walking bars")
     args = parser.parse_args(argv)
-    db = SessionLocal()
-    try:
-        if args.pattern not in PATTERNS:
-            print(f"unknown pattern {args.pattern}", file=sys.stderr)
-            return 2
-        if args.pick:
-            chosen = pick_examples(db, args.pattern)
-            labels = ",".join(f"{row.ticker}:{row.state}" for row in chosen) or "none"
-            print(f"{args.pattern} picked={labels}")
-            return 0
-        run = run_history_scan(db, args.pattern)
-    except ValueError:
+    if args.all == bool(args.pattern):
+        print("pass --pattern NAME or --all", file=sys.stderr)
+        return 2
+    patterns = list(PATTERNS) if args.all else [args.pattern]
+    if any(pattern not in PATTERNS for pattern in patterns):
         print(f"unknown pattern {args.pattern}", file=sys.stderr)
         return 2
+    db = SessionLocal()
+    failed = False
+    try:
+        for pattern in patterns:
+            if args.pick:
+                chosen = pick_examples(db, pattern)
+                labels = ",".join(f"{row.ticker}:{row.state}" for row in chosen) or "none"
+                print(f"{pattern} picked={labels}")
+                continue
+            run = run_history_scan(db, pattern)
+            print(f"{run.pattern} {run.status} hits={run.hit_count}")
+            if run.status != "ok":
+                failed = True
     finally:
         db.close()
-    print(f"{run.pattern} {run.status} hits={run.hit_count}")
-    return 0 if run.status == "ok" else 1
+    return 1 if failed else 0
 
 
 if __name__ == "__main__":

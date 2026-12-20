@@ -5,14 +5,10 @@ import { DailyChart } from "../chart/DailyChart";
 import { markFrom } from "../chart/patternMarks";
 import { Banner, Button, EmptyState, PageLoading, formatDong } from "../design-system";
 import { PATTERN_GUIDE } from "../patterns/catalog";
+import { PATTERN_LESSONS } from "../patterns/lessons";
 import { PatternLangToggle } from "../patterns/PatternLangToggle";
-import {
-  DOUBLE_BOTTOM_VI,
-  lessonCopy,
-  readPatternLang,
-  writePatternLang,
-  type PatternLang,
-} from "../patterns/patternLang";
+import { lessonCopy, readPatternLang, writePatternLang, type PatternLang } from "../patterns/patternLang";
+import { PATTERN_VI } from "../patterns/patternVi";
 import { PatternSchematic } from "../patterns/schematic";
 
 function pointOf(example: PatternExample, role: string, nth = 0) {
@@ -20,26 +16,79 @@ function pointOf(example: PatternExample, role: string, nth = 0) {
   return points.filter((point) => point.role === role)[nth] ?? null;
 }
 
+const ROLE_EN: Record<string, string> = {
+  low: "low",
+  high: "high",
+  peak: "peak",
+  trough: "trough",
+  shoulder: "shoulder",
+  head: "head",
+};
+
+const ROLE_VI: Record<string, string> = {
+  low: "đáy",
+  high: "đỉnh",
+  peak: "đỉnh",
+  trough: "đáy",
+  shoulder: "vai",
+  head: "đầu",
+};
+
 function exampleNote(example: PatternExample, lang: PatternLang, patternId: string): string | null {
-  if (patternId !== "double_bottom") return null;
-  const first = pointOf(example, "low", 0);
-  const peak = pointOf(example, "peak");
-  const second = pointOf(example, "low", 1);
-  if (!first || !peak || !second) return null;
-  const confirmedOn = typeof example.swings.confirmed_on === "string" ? example.swings.confirmed_on : null;
   const vi = lang === "vi";
-  const lows = vi
-    ? `Hai đáy là ${formatDong(first.price)} ngày ${first.date} và ${formatDong(second.price)} ngày ${second.date}. Đường cổ là đỉnh ${formatDong(peak.price)} ngày ${peak.date}.`
-    : `The two lows are ${formatDong(first.price)} on ${first.date} and ${formatDong(second.price)} on ${second.date}. The neckline is the peak at ${formatDong(peak.price)} on ${peak.date}.`;
+  const confirmedOn = typeof example.swings.confirmed_on === "string" ? example.swings.confirmed_on : null;
+  if (patternId === "double_bottom" || patternId === "double_top") {
+    const bottom = patternId === "double_bottom";
+    const first = pointOf(example, bottom ? "low" : "high", 0);
+    const mid = pointOf(example, bottom ? "peak" : "trough");
+    const second = pointOf(example, bottom ? "low" : "high", 1);
+    if (!first || !mid || !second) return null;
+    const shape = vi
+      ? bottom
+        ? `Hai đáy là ${formatDong(first.price)} ngày ${first.date} và ${formatDong(second.price)} ngày ${second.date}. Đường cổ là đỉnh ${formatDong(mid.price)} ngày ${mid.date}.`
+        : `Hai đỉnh là ${formatDong(first.price)} ngày ${first.date} và ${formatDong(second.price)} ngày ${second.date}. Đường cổ là đáy ${formatDong(mid.price)} ngày ${mid.date}.`
+      : bottom
+        ? `The two lows are ${formatDong(first.price)} on ${first.date} and ${formatDong(second.price)} on ${second.date}. The neckline is the peak at ${formatDong(mid.price)} on ${mid.date}.`
+        : `The two highs are ${formatDong(first.price)} on ${first.date} and ${formatDong(second.price)} on ${second.date}. The neckline is the trough at ${formatDong(mid.price)} on ${mid.date}.`;
+    if (example.state === "confirmed") {
+      const when = confirmedOn ?? example.window_end;
+      if (vi) {
+        return bottom
+          ? `${shape} Mẫu này đã xác nhận: giá đóng cửa trên đường cổ ngày ${when}. Biểu đồ gồm các phiên sau lần xác nhận đó.`
+          : `${shape} Mẫu này đã xác nhận: giá đóng cửa dưới đường cổ ngày ${when}. Biểu đồ gồm các phiên sau lần xác nhận đó.`;
+      }
+      return bottom
+        ? `${shape} This match is confirmed: price closed above the neckline on ${when}. The chart includes the sessions after that close.`
+        : `${shape} This match is confirmed: price closed below the neckline on ${when}. The chart includes the sessions after that close.`;
+    }
+    if (vi) {
+      return bottom
+        ? `${shape} Mẫu này đang hình thành: đến ${example.window_end} cả hai đáy đã có và giá chưa đóng cửa trên đường cổ.`
+        : `${shape} Mẫu này đang hình thành: đến ${example.window_end} cả hai đỉnh đã có và giá chưa đóng cửa dưới đường cổ.`;
+    }
+    return bottom
+      ? `${shape} This match is forming: by ${example.window_end} both lows were in place and price had not closed above the neckline.`
+      : `${shape} This match is forming: by ${example.window_end} both highs were in place and price had not closed below the neckline.`;
+  }
+  const points = example.swings.points ?? [];
+  if (points.length === 0) return null;
+  const labels = vi ? ROLE_VI : ROLE_EN;
+  const marked = points
+    .map((point) => {
+      const role = labels[point.role ?? ""] ?? (vi ? "điểm" : "point");
+      return vi ? `${role} ${formatDong(point.price)} ngày ${point.date}` : `${role} ${formatDong(point.price)} on ${point.date}`;
+    })
+    .join(vi ? ", " : ", ");
+  const head = vi ? `Các điểm được đánh dấu: ${marked}.` : `The marked points are ${marked}.`;
   if (example.state === "confirmed") {
     const when = confirmedOn ?? example.window_end;
     return vi
-      ? `${lows} Mẫu này đã xác nhận: giá đóng cửa trên đường cổ ngày ${when}. Biểu đồ gồm các phiên sau lần xác nhận đó.`
-      : `${lows} This match is confirmed: price closed above the neckline on ${when}. The chart includes the sessions after that close.`;
+      ? `${head} Mẫu này đã xác nhận: giá đóng cửa vượt biên ngày ${when}. Biểu đồ gồm các phiên sau lần xác nhận đó.`
+      : `${head} This match is confirmed: price closed through the boundary on ${when}. The chart includes the sessions after that close.`;
   }
   return vi
-    ? `${lows} Mẫu này đang hình thành: đến ${example.window_end} cả hai đáy đã có và giá chưa đóng cửa trên đường cổ.`
-    : `${lows} This match is forming: by ${example.window_end} both lows were in place and price had not closed above the neckline.`;
+    ? `${head} Mẫu này đang hình thành: đến ${example.window_end} hình đã có và giá chưa đóng cửa vượt biên.`
+    : `${head} This match is forming: by ${example.window_end} the shape was in place and price had not closed through the boundary.`;
 }
 
 function ExampleChart({ example, empty }: { example: PatternExample; empty: string }) {
@@ -87,7 +136,8 @@ export function PatternLesson() {
   const [scanning, setScanning] = useState(false);
   const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
   const copy = lessonCopy(lang, patternId);
-  const vi = lang === "vi" && pattern?.id === "double_bottom" ? DOUBLE_BOTTOM_VI : null;
+  const vi = lang === "vi" && pattern ? PATTERN_VI[pattern.id] ?? null : null;
+  const lessonText = pattern ? PATTERN_LESSONS[pattern.id] : null;
   const name = vi?.name ?? pattern?.name ?? "";
 
   useEffect(() => {
@@ -153,22 +203,22 @@ export function PatternLesson() {
           </p>
         </div>
       </div>
-      {(vi?.meaning ?? pattern.meaning) ? (
+      {(vi?.meaning ?? lessonText?.meaning) ? (
         <section>
           <h2>{copy.meaning}</h2>
-          <p>{vi?.meaning ?? pattern.meaning}</p>
+          <p>{vi?.meaning ?? lessonText?.meaning}</p>
         </section>
       ) : null}
-      {(vi?.trend ?? pattern.trend) ? (
+      {(vi?.trend ?? lessonText?.trend) ? (
         <section>
           <h2>{copy.trend}</h2>
-          <p>{vi?.trend ?? pattern.trend}</p>
+          <p>{vi?.trend ?? lessonText?.trend}</p>
         </section>
       ) : null}
-      {(vi?.when ?? pattern.when) ? (
+      {(vi?.when ?? lessonText?.when) ? (
         <section>
           <h2>{copy.when}</h2>
-          <p>{vi?.when ?? pattern.when}</p>
+          <p>{vi?.when ?? lessonText?.when}</p>
         </section>
       ) : null}
       <section>

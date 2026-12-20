@@ -114,4 +114,28 @@ describe("Pattern lesson", () => {
     expect(screen.getByRole("heading", { name: "Hai đáy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Switch to English" })).toBeInTheDocument();
   });
+
+  it("explains another pattern in English and Vietnamese", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url === "/api/pattern-lessons/bull_flag") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ pattern: "bull_flag", examples: [], video: null }),
+          } as Response);
+        }
+        return Promise.reject(new Error(url));
+      }),
+    );
+
+    renderLesson("bull_flag");
+    expect(screen.getByRole("heading", { name: "Bull flag" })).toBeInTheDocument();
+    expect(screen.getByText(/continuation of the rise/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang tiếng Việt" }));
+    expect(screen.getByRole("heading", { name: "Cờ tăng" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ý nghĩa" })).toBeInTheDocument();
+    expect(screen.getByText(/tiếp diễn nhịp tăng/)).toBeInTheDocument();
+  });
 });
