@@ -3,6 +3,8 @@ import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api";
 import { Banner, Button, EmptyState, Input } from "../design-system";
 import { readFavoriteIds, visiblePatterns, writeFavoriteIds, type PatternGuide } from "../patterns/catalog";
+import { PatternLangToggle } from "../patterns/PatternLangToggle";
+import { readPatternLang, writePatternLang, type PatternLang } from "../patterns/patternLang";
 import { PatternSchematic } from "../patterns/schematic";
 
 export function Patterns() {
@@ -11,7 +13,13 @@ export function Patterns() {
   const [favorites, setFavorites] = useState<string[]>(() => readFavoriteIds());
   const [scanning, setScanning] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
   const visible = visiblePatterns(query, favorites);
+
+  function changeLang(next: PatternLang) {
+    writePatternLang(next);
+    setLang(next);
+  }
 
   function toggleFavorite(id: string) {
     setFavorites((current) => {
@@ -39,6 +47,7 @@ export function Patterns() {
     <div>
       <div className="page-head">
         <h1 className="page-title">Patterns</h1>
+        <PatternLangToggle lang={lang} onLang={changeLang} />
       </div>
       <p className="filter-note">Well-known chart shapes. Teaching rank is how often the pattern is taught in standard technical-analysis references.</p>
       <div className="toolbar">

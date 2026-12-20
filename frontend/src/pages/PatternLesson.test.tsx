@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PatternLesson } from "./PatternLesson";
@@ -19,6 +19,7 @@ function renderLesson(id = "double_bottom") {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe("Pattern lesson", () => {
@@ -73,5 +74,34 @@ describe("Pattern lesson", () => {
     await waitFor(() => expect(screen.getByTestId("daily-chart")).toHaveTextContent("AAA"));
     const frame = screen.getByTitle("Double Bottom Patterns Explained: Know Your Ws in Trading");
     expect(frame).toHaveAttribute("src", "https://www.youtube.com/embed/vU3wG90nwd4");
+  });
+
+  it("switches the double bottom lesson to Vietnamese and keeps that choice", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url === "/api/pattern-lessons/double_bottom") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ pattern: "double_bottom", examples: [], video: null }),
+          } as Response);
+        }
+        return Promise.reject(new Error(url));
+      }),
+    );
+
+    const first = renderLesson();
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang tiếng Việt" }));
+    expect(screen.getByRole("heading", { name: "Hai đáy" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Ý nghĩa" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Xu hướng" })).toBeInTheDocument();
+    expect(screen.getByText(/đảo chiều/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Quét Hai đáy" })).toBeInTheDocument();
+    first.unmount();
+
+    renderLesson();
+    expect(screen.getByRole("heading", { name: "Hai đáy" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Switch to English" })).toBeInTheDocument();
   });
 });

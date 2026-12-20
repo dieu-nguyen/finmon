@@ -114,6 +114,13 @@ describe("Patterns catalog", () => {
     }
   });
 
+  it("keeps the language toggle at the top of the catalog", () => {
+    renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Chuyển sang tiếng Việt" }));
+    expect(screen.getByRole("button", { name: "Switch to English" })).toBeInTheDocument();
+    expect(localStorage.getItem("finmon.pattern-lang")).toBe("vi");
+  });
+
   it("opens the education page from the pattern name", () => {
     renderPage();
     fireEvent.click(screen.getByRole("link", { name: "Double bottom" }));

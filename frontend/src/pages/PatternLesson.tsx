@@ -5,9 +5,17 @@ import { DailyChart } from "../chart/DailyChart";
 import { markFrom } from "../chart/patternMarks";
 import { Banner, Button, EmptyState, PageLoading } from "../design-system";
 import { PATTERN_GUIDE } from "../patterns/catalog";
+import { PatternLangToggle } from "../patterns/PatternLangToggle";
+import {
+  DOUBLE_BOTTOM_VI,
+  lessonCopy,
+  readPatternLang,
+  writePatternLang,
+  type PatternLang,
+} from "../patterns/patternLang";
 import { PatternSchematic } from "../patterns/schematic";
 
-function ExampleChart({ example }: { example: PatternExample }) {
+function ExampleChart({ example, empty }: { example: PatternExample; empty: string }) {
   const [bars, setBars] = useState<Bar[] | null>(null);
   const [failed, setFailed] = useState(false);
 
@@ -24,9 +32,9 @@ function ExampleChart({ example }: { example: PatternExample }) {
     return () => ac.abort();
   }, [example.ticker, example.chart_from, example.chart_to]);
 
-  if (failed) return <EmptyState text={`No daily bars for ${example.ticker}`} />;
+  if (failed) return <EmptyState text={empty} />;
   if (bars === null) return <PageLoading />;
-  if (bars.length === 0) return <EmptyState text={`No daily bars for ${example.ticker}`} />;
+  if (bars.length === 0) return <EmptyState text={empty} />;
   return (
     <DailyChart
       ticker={example.ticker}
@@ -50,6 +58,10 @@ export function PatternLesson() {
   const [lesson, setLesson] = useState<PatternLessonBody | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
+  const copy = lessonCopy(lang, patternId);
+  const vi = lang === "vi" && pattern?.id === "double_bottom" ? DOUBLE_BOTTOM_VI : null;
+  const name = vi?.name ?? pattern?.name ?? "";
 
   useEffect(() => {
     if (!pattern) return;
@@ -60,10 +72,15 @@ export function PatternLesson() {
       .patternLesson(pattern.id, { signal: ac.signal })
       .then((body) => setLesson(body))
       .catch(() => {
-        if (!ac.signal.aborted) setErr("Could not load this lesson");
+        if (!ac.signal.aborted) setErr(lessonCopy(readPatternLang(), pattern.id).loadFailed);
       });
     return () => ac.abort();
   }, [pattern]);
+
+  function changeLang(next: PatternLang) {
+    writePatternLang(next);
+    setLang(next);
+  }
 
   if (!pattern) {
     return (
@@ -84,72 +101,75 @@ export function PatternLesson() {
       .runNamedScan({ patterns: [pattern.id], scope: "all", tickers: [] })
       .then(() => navigate("/scans"))
       .catch(() => {
-        setErr("Scan failed");
+        setErr(copy.scanFailed);
         setScanning(false);
       });
   }
 
   return (
     <div className="pattern-lesson">
-      <p className="pattern-lesson-back">
-        <Link to="/patterns">Patterns</Link>
-      </p>
       <div className="page-head">
-        <h1 className="page-title">{pattern.name}</h1>
+        <p className="pattern-lesson-back">
+          <Link to="/patterns">{copy.back}</Link>
+        </p>
+        <PatternLangToggle lang={lang} onLang={changeLang} />
       </div>
+      <h1 className="page-title">{name}</h1>
       {err ? <Banner kind="error">{err}</Banner> : null}
       <div className="pattern-lesson-intro">
-        <PatternSchematic schematic={pattern.schematic} label={`${pattern.name} schematic`} />
+        <PatternSchematic schematic={pattern.schematic} label={copy.schematic(name)} />
         <div>
-          <p>{pattern.shape}</p>
+          <p>{vi?.shape ?? pattern.shape}</p>
           <p className="pattern-read">
-            <span className="pattern-read-kicker">How to read. </span>
-            {pattern.reading}
+            <span className="pattern-read-kicker">{copy.howToRead}</span>
+            {vi?.reading ?? pattern.reading}
           </p>
         </div>
       </div>
-      {pattern.meaning ? (
+      {(vi?.meaning ?? pattern.meaning) ? (
         <section>
-          <h2>What it means</h2>
-          <p>{pattern.meaning}</p>
+          <h2>{copy.meaning}</h2>
+          <p>{vi?.meaning ?? pattern.meaning}</p>
         </section>
       ) : null}
-      {pattern.trend ? (
+      {(vi?.trend ?? pattern.trend) ? (
         <section>
-          <h2>Trend</h2>
-          <p>{pattern.trend}</p>
+          <h2>{copy.trend}</h2>
+          <p>{vi?.trend ?? pattern.trend}</p>
         </section>
       ) : null}
-      {pattern.when ? (
+      {(vi?.when ?? pattern.when) ? (
         <section>
-          <h2>When to use it</h2>
-          <p>{pattern.when}</p>
+          <h2>{copy.when}</h2>
+          <p>{vi?.when ?? pattern.when}</p>
         </section>
       ) : null}
       <section>
-        <h2>History examples</h2>
-        <p className="filter-note">Past matches from stored daily bars. Highest score first, then the average volume of the 3 sessions at that match.</p>
+        <h2>{copy.history}</h2>
+        <p className="filter-note">{copy.historyNote}</p>
         {lesson === null && !err ? <PageLoading /> : null}
-        {lesson && lesson.examples.length === 0 ? <EmptyState text="No history examples stored yet" /> : null}
+        {lesson && lesson.examples.length === 0 ? <EmptyState text={copy.noExamples} /> : null}
         {lesson?.examples.map((example) => (
-          <article key={`${example.ticker}-${example.window_end}`} className="pattern-example" aria-label={`${example.ticker} example`}>
+          <article key={`${example.ticker}-${example.window_end}`} className="pattern-example" aria-label={copy.example(example.ticker)}>
             <div className="pattern-example-head">
               <a href={`/symbol/${example.ticker}`} target="_blank" rel="noreferrer">
                 {example.ticker}
               </a>
               <span>{example.name}</span>
-              <span>{example.state === "confirmed" ? "Confirmed" : "Forming"}</span>
+              <span>{example.state === "confirmed" ? copy.confirmed : copy.forming}</span>
               <span>
-                {example.window_start} to {example.window_end}
+                {example.window_start} {copy.to} {example.window_end}
               </span>
-              <span>Score {example.score.toFixed(2)}</span>
+              <span>
+                {copy.score} {example.score.toFixed(2)}
+              </span>
             </div>
-            <ExampleChart example={example} />
+            <ExampleChart example={example} empty={copy.noBars(example.ticker)} />
           </article>
         ))}
       </section>
       <section>
-        <h2>Video</h2>
+        <h2>{copy.video}</h2>
         {lesson?.video ? (
           <div className="pattern-video">
             <iframe
@@ -161,16 +181,16 @@ export function PatternLesson() {
             />
             <p className="filter-note">
               {lesson.video.title}
-              {lesson.video.channel ? ` · ${lesson.video.channel}` : ""}. The video is from YouTube and can use different rules from this app.
+              {lesson.video.channel ? ` · ${lesson.video.channel}` : ""}. {copy.videoNote}
             </p>
           </div>
         ) : lesson ? (
-          <EmptyState text="No video chosen yet" />
+          <EmptyState text={copy.noVideo} />
         ) : null}
       </section>
       <div className="pattern-actions">
-        <Button type="button" variant="primary" disabled={!pattern.scan || scanning} aria-label={`Scan ${pattern.name}`} onClick={scan}>
-          {scanning ? "Scanning" : "Scan"}
+        <Button type="button" variant="primary" disabled={!pattern.scan || scanning} aria-label={copy.scanLabel(name)} onClick={scan}>
+          {scanning ? copy.scanning : copy.scan}
         </Button>
       </div>
     </div>
