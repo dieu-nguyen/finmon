@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app.config import get_settings
 from app.db import get_db
 from app.log import get_logger, report
-from app.jobs.pattern_history import chart_span, choose_examples
+from app.jobs.pattern_history import chart_span, picked_examples
 from app.jobs.pattern_scan import (
     LookalikeScanFailed,
     NamedScanFailed,
@@ -681,7 +681,7 @@ def pattern_lesson(pattern: str, db: Session = Depends(get_db)) -> PatternLesson
     if pattern not in PATTERNS:
         raise HTTPException(404, "unknown pattern")
     examples = []
-    for hit in choose_examples(db, pattern):
+    for hit in picked_examples(db, pattern):
         dates = list(db.scalars(select(DailyBar.date).where(DailyBar.ticker == hit.ticker).order_by(DailyBar.date)).all())
         chart_from, chart_to = chart_span(dates, hit.window_start, hit.window_end)
         symbol = db.get(Symbol, hit.ticker)

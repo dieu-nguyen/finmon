@@ -2,7 +2,7 @@ from datetime import timedelta
 
 from sqlalchemy import func, select
 
-from app.jobs.pattern_history import choose_examples, run_history_scan, walk_ticker
+from app.jobs.pattern_history import choose_examples, pick_examples, picked_examples, run_history_scan, walk_ticker
 from app.models import DailyBar, PatternHistoryHit, PatternVideo, ScanHit
 from app.patterns.named import FRESH_SESSIONS, LOOKBACK
 from app.patterns.windows import Window
@@ -73,6 +73,7 @@ def test_lesson_examples_sort_by_score_then_three_day_volume(client, db):
     assert [row.ticker for row in chosen] == ["AAA", "BBB"]
     assert chosen[0].score == chosen[1].score
     assert chosen[0].volume_avg > chosen[1].volume_avg
+    assert [row.ticker for row in picked_examples(db, "double_bottom")] == ["AAA", "BBB"]
 
     body = client.get("/api/pattern-lessons/double_bottom").json()
     assert body["pattern"] == "double_bottom"
@@ -106,6 +107,45 @@ def test_lesson_examples_keep_one_forming_and_one_confirmed(db):
     chosen = choose_examples(db, "double_bottom")
     assert [row.state for row in chosen] == ["forming", "confirmed"]
     assert [row.ticker for row in chosen] == ["AAA", "CCC"]
+    assert [row.ticker for row in picked_examples(db, "double_bottom")] == ["AAA", "CCC"]
+
+
+def test_lesson_reads_picked_rows_until_the_next_pick(client, db):
+    high = _double_bottom(70, 78, 86)
+    db.add(_symbol("AAA", name="Picked"))
+    db.add(_symbol("BBB", name="Later"))
+    db.add_all(_extend("AAA", high, FRESH_SESSIONS + 8, 100))
+    db.commit()
+    run_history_scan(db, "double_bottom")
+    assert [row.ticker for row in picked_examples(db, "double_bottom")] == ["AAA"]
+
+    db.add_all(_extend("BBB", high, FRESH_SESSIONS + 8, 9000))
+    db.commit()
+    run = db.scalars(select(PatternHistoryHit).where(PatternHistoryHit.ticker == "AAA")).first()
+    db.add(
+        PatternHistoryHit(
+            run_id=run.run_id,
+            pattern="double_bottom",
+            ticker="BBB",
+            score=1,
+            state="forming",
+            window_start=run.window_start,
+            window_end=run.window_end,
+            swings=run.swings,
+            shape_key="later",
+            volume_avg=9000,
+            sessions_after=FRESH_SESSIONS,
+            is_picked=False,
+        )
+    )
+    db.commit()
+
+    body = client.get("/api/pattern-lessons/double_bottom").json()
+    assert [row["ticker"] for row in body["examples"]] == ["AAA"]
+
+    pick_examples(db, "double_bottom")
+    body = client.get("/api/pattern-lessons/double_bottom").json()
+    assert [row["ticker"] for row in body["examples"]] == ["AAA", "BBB"]
 
 
 def test_unknown_pattern_lesson_is_404(client):

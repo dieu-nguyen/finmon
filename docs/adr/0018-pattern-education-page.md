@@ -11,7 +11,7 @@ ADR 0009 made the Patterns page a catalog of cards: schematic, short shape, how 
 
 Each pattern opens its own education page at `/patterns/{id}`. The page explains the pattern, the trend it follows, when to use it, and how to read forming versus confirmed. Favorite stays on the catalog. Scan stays available on the lesson.
 
-History examples come from a one-time walk of stored daily bars. The walk uses the same detector as the live scan, on earlier windows, and stores each distinct shape in `pattern_history_hit`. Those rows are separate from `scan_hit`. The lesson shows at most two examples. When both states exist, one is forming and one is confirmed. Each is the highest score, then the average volume of the 3 sessions ending at that match. Each chart has a short note of the two lows, the neckline, and whether that match was forming or confirmed. A match still inside the last 10 sessions is left out when an older match exists. The walk is not part of the market scan, backfill, or the 30-minute job.
+History examples come from a one-time walk of stored daily bars. The walk uses the same detector as the live scan, on earlier windows, and stores each distinct shape in `pattern_history_hit`. Those rows are separate from `scan_hit`. The lesson shows at most two examples. When both states exist, one is forming and one is confirmed. Each chart has a short note of the two lows, the neckline, and whether that match was forming or confirmed. How those two rows are chosen and kept is in `docs/adr/0019-pattern-lesson-picks.md`. The walk is not part of the market scan, backfill, or the 30-minute job.
 
 A chosen YouTube lesson is stored once in `pattern_video` and embedded on the page. The first lesson built this way is double bottom. Other patterns open the same page and say when examples or a video are not stored yet.
 
@@ -21,4 +21,4 @@ On a double bottom chart the mark is the full W: the high before the first low, 
 
 ## Consequences
 
-ADR 0009 still holds for the catalog, the teaching rank, and Scan. The sentence that the Patterns page is only the card introduction is superseded by this decision. The live scan rules, freshness, floor, and cap are unchanged.
+ADR 0009 still holds for the catalog, the teaching rank, and Scan. The sentence that the Patterns page is only the card introduction is superseded by this decision. The live scan rules, freshness, floor, and cap are unchanged. The stored lesson picks are in ADR 0019.

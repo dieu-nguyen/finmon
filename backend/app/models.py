@@ -9,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -199,7 +200,10 @@ class PatternHistoryHit(Base):
     """A past named-pattern match kept for the education page. Not a live scan hit."""
 
     __tablename__ = "pattern_history_hit"
-    __table_args__ = (UniqueConstraint("pattern", "ticker", "shape_key", name="uq_pattern_history_shape"),)
+    __table_args__ = (
+        UniqueConstraint("pattern", "ticker", "shape_key", name="uq_pattern_history_shape"),
+        Index("ix_pattern_history_hit_picked", "pattern", "is_picked"),
+    )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     run_id: Mapped[int] = mapped_column(ForeignKey("pattern_history_run.id"), index=True)
@@ -213,6 +217,7 @@ class PatternHistoryHit(Base):
     shape_key: Mapped[str] = mapped_column(String(255))
     volume_avg: Mapped[float | None] = mapped_column(Float, nullable=True)
     sessions_after: Mapped[int] = mapped_column(Integer, default=0)
+    is_picked: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
 class PatternVideo(Base):

@@ -146,6 +146,7 @@ def run_history_scan(db: Session, pattern: str) -> PatternHistoryRun:
         run.hit_count = stored
         run.finished_at = datetime.now(timezone.utc).replace(tzinfo=None)
         db.commit()
+        pick_examples(db, pattern)
         log.info("pattern history pattern=%s hits=%s", pattern, stored)
     except Exception:
         db.rollback()
@@ -195,6 +196,40 @@ def _take(pool: list[PatternHistoryHit], seen: set[str]) -> PatternHistoryHit | 
     return pool[0] if pool else None
 
 
+def picked_examples(db: Session, pattern: str) -> list[PatternHistoryHit]:
+    """Rows marked for the lesson. Forming first, then confirmed."""
+    rows = list(
+        db.scalars(
+            select(PatternHistoryHit).where(
+                PatternHistoryHit.pattern == pattern,
+                PatternHistoryHit.is_picked.is_(True),
+            )
+        ).all()
+    )
+    order = {"forming": 0, "confirmed": 1}
+    rows.sort(key=lambda row: (order.get(row.state, 2), row.ticker, row.window_end))
+    return rows
+
+
+def pick_examples(db: Session, pattern: str) -> list[PatternHistoryHit]:
+    """Mark the lesson examples and clear the previous marks for this pattern."""
+    chosen = choose_examples(db, pattern)
+    chosen_ids = {row.id for row in chosen}
+    current = db.scalars(
+        select(PatternHistoryHit).where(
+            PatternHistoryHit.pattern == pattern,
+            PatternHistoryHit.is_picked.is_(True),
+        )
+    ).all()
+    for row in current:
+        if row.id not in chosen_ids:
+            row.is_picked = False
+    for row in chosen:
+        row.is_picked = True
+    db.commit()
+    return chosen
+
+
 def choose_examples(db: Session, pattern: str, limit: int = EXAMPLE_COUNT) -> list[PatternHistoryHit]:
     """One forming and one confirmed when both exist. Each is highest score, then 3-session volume."""
     chosen: list[PatternHistoryHit] = []
@@ -220,9 +255,18 @@ def choose_examples(db: Session, pattern: str, limit: int = EXAMPLE_COUNT) -> li
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.jobs.pattern_history")
     parser.add_argument("--pattern", required=True)
+    parser.add_argument("--pick", action="store_true", help="mark lesson examples from stored rows, without walking bars")
     args = parser.parse_args(argv)
     db = SessionLocal()
     try:
+        if args.pattern not in PATTERNS:
+            print(f"unknown pattern {args.pattern}", file=sys.stderr)
+            return 2
+        if args.pick:
+            chosen = pick_examples(db, args.pattern)
+            labels = ",".join(f"{row.ticker}:{row.state}" for row in chosen) or "none"
+            print(f"{args.pattern} picked={labels}")
+            return 0
         run = run_history_scan(db, args.pattern)
     except ValueError:
         print(f"unknown pattern {args.pattern}", file=sys.stderr)
