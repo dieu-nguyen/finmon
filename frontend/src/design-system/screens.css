@@ -663,6 +663,11 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   max-width: 220px;
   min-width: 160px;
 }
+.scan-result .scan-bar > .field {
+  flex: 0 0 auto;
+  max-width: none;
+  min-width: 0;
+}
 .scan-bar > .field .indicator-picker {
   flex: none;
   width: 100%;
