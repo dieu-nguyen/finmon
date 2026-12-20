@@ -4,7 +4,7 @@ import { api, type NamedScan, type Pattern, type PatternCatalogItem, type Patter
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
-import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
+import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PageLoading, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
 import { formatScannedAt } from "../time";
 import {
@@ -525,7 +525,7 @@ export function Scans() {
           <Button type="submit">Search</Button>
         </form>
         {!namedReady || listedHits == null ? (
-          <EmptyState text="Loading" />
+          <PageLoading />
         ) : matchRows.length === 0 ? (
           <EmptyState text={named.hits.length === 0 ? (named.as_of ? "No names at or above the floor" : "No named pattern scan yet") : "No matches"} />
         ) : (
@@ -630,7 +630,7 @@ export function Scans() {
         <h2 className="section-label">Look-alike</h2>
         <section aria-label="Look-alike summary">
           {selected != null && hits == null ? (
-            <EmptyState text="Loading" />
+            <PageLoading />
           ) : lookResult == null || lookResult.as_of == null ? (
             <EmptyState text={lookResult ? "No successful run yet" : "No look-alike result"} />
           ) : lookResult.reference_compared === false ? (
@@ -817,7 +817,7 @@ export function Scans() {
           <Button type="submit">Search</Button>
         </form>
         {selected != null && hits == null ? (
-          <EmptyState text="Loading" />
+          <PageLoading />
         ) : lookResult == null ? (
           <EmptyState text="No patterns yet" />
         ) : lookResult.as_of == null ? (

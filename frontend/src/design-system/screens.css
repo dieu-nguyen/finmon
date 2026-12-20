@@ -371,6 +371,31 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   padding: var(--space-4);
   background: var(--bg);
 }
+.finmon-spinner {
+  width: 16px;
+  height: 16px;
+  border: 2px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: finmon-spin 0.7s linear infinite;
+}
+@keyframes finmon-spin {
+  to { transform: rotate(360deg); }
+}
+.page-loading {
+  min-height: 280px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  color: var(--text-muted);
+}
+.page-loading .finmon-spinner {
+  width: 28px;
+  height: 28px;
+  border-width: 3px;
+}
 
 .page-head {
   display: flex;

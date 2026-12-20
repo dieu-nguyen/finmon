@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api, type SymbolPage, type SymbolRow } from "../api";
-import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Segmented, Table, formatDong } from "../design-system";
+import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PageLoading, PriceCell, Segmented, Table, formatDong } from "../design-system";
 import { PinIcon } from "../design-system/icons";
 
 type Segment = "stock" | "etf" | "index";
@@ -38,6 +38,7 @@ export function Market() {
   const [offset, setOffset] = useState(0);
   const [page, setPage] = useState<SymbolPage>({ items: [], total: 0, limit: 50, offset: 0 });
   const [widened, setWidened] = useState(false);
+  const [ready, setReady] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const nav = useNavigate();
@@ -94,6 +95,9 @@ export function Market() {
         if (!active) return;
         if (error instanceof Error && error.name === "AbortError") return;
         setErr("Load error");
+      })
+      .finally(() => {
+        if (active) setReady(true);
       });
     return () => {
       active = false;
@@ -146,7 +150,8 @@ export function Market() {
         </label>
       </div>
       {widened ? <p className="filter-note">These matches are outside the current filter.</p> : null}
-      {page.items.length === 0 && !err ? <EmptyState text="No symbols" /> : null}
+      {!ready && !err ? <PageLoading /> : null}
+      {ready && page.items.length === 0 && !err ? <EmptyState text="No symbols" /> : null}
       {page.items.length > 0 ? (
         <div className="table-panel">
           <Table className="heads-up sticky-head market-table">
@@ -211,7 +216,7 @@ export function Market() {
           </Table>
         </div>
       ) : null}
-      {searching ? null : (
+      {searching || !ready ? null : (
         <div className="pager">
           <span>
             {from}–{to} of {formatCount(page.total)}
