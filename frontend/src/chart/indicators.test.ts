@@ -433,6 +433,71 @@ describe("indicator drawing", () => {
     );
   });
 
+  it("draws the W, the two bottoms, the tops, and the trend into a double bottom", () => {
+    const patternBars: Bar[] = [
+      { date: "2026-01-20", open: 20, high: 21, low: 19, close: 20, volume: 1 },
+      { date: "2026-01-21", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-22", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-23", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-26", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-27", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-28", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-29", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-01-30", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-02-02", open: 16, high: 16.2, low: 15, close: 16, volume: 1 },
+      { date: "2026-02-03", open: 15, high: 15, low: 14, close: 15, volume: 1 },
+      { date: "2026-02-04", open: 15, high: 16, low: 13, close: 14, volume: 1 },
+      { date: "2026-02-05", open: 14, high: 15, low: 12, close: 12, volume: 1 },
+      { date: "2026-02-06", open: 12, high: 13, low: 10, close: 11, volume: 1 },
+      { date: "2026-02-09", open: 11, high: 14, low: 11, close: 13, volume: 1 },
+      { date: "2026-02-10", open: 13, high: 16, low: 13, close: 15, volume: 1 },
+      { date: "2026-02-11", open: 15, high: 15, low: 12, close: 13, volume: 1 },
+      { date: "2026-02-12", open: 13, high: 13, low: 10, close: 11, volume: 1 },
+      { date: "2026-02-13", open: 11, high: 14, low: 11, close: 13, volume: 1 },
+      { date: "2026-02-16", open: 13, high: 15.8, low: 12, close: 14, volume: 1 },
+    ];
+    const view = buildDailyOption({
+      bars: patternBars,
+      drawings: [],
+      patternMark: {
+        pattern: "double_bottom",
+        points: [
+          { date: "2026-02-06", price: 10, role: "low" },
+          { date: "2026-02-10", price: 16, role: "peak" },
+          { date: "2026-02-12", price: 10, role: "low" },
+        ],
+        neckline: [
+          { date: "2026-02-10", price: 16 },
+          { date: "2026-02-12", price: 16 },
+        ],
+      },
+      indicatorIds: [],
+      indicatorData: null,
+      colors,
+    });
+    const candle = seriesOf(view).find((item) => item.type === "candlestick");
+    expect(candle?.markLine?.data).toEqual(
+      expect.arrayContaining([
+        [
+          expect.objectContaining({ coord: ["2026-02-02", 16.2] }),
+          expect.objectContaining({ coord: ["2026-02-06", 10] }),
+        ],
+        [
+          expect.objectContaining({ coord: ["2026-02-03", 10] }),
+          expect.objectContaining({ coord: ["2026-02-16", 10] }),
+        ],
+        [
+          expect.objectContaining({ coord: ["2026-01-20", 21], lineStyle: expect.objectContaining({ type: "dashed" }) }),
+          expect.objectContaining({ coord: ["2026-02-06", 10] }),
+        ],
+        [
+          expect.objectContaining({ coord: ["2026-01-28", expect.any(Number)] }),
+          expect.objectContaining({ coord: ["2026-02-16", expect.any(Number)] }),
+        ],
+      ]),
+    );
+  });
+
   it("draws candles and volume only when nothing is selected", () => {
     const view = optionFor([], { "sma:20": [1, 2], "rsi:14": [30, 70] });
     const series = seriesOf(view);

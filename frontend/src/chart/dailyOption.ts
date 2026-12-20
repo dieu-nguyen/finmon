@@ -1,7 +1,7 @@
 import type { Bar } from "../api";
 import { FIB_LEVELS, type Drawing, type DrawingTool, type Point } from "./drawings";
 import { findIndicator, indicatorPlot, type IndicatorPlot, type IndicatorReadout, type PlotColors } from "./indicators";
-import type { PatternMark } from "./patternMarks";
+import type { PatternMark, PatternPoint } from "./patternMarks";
 
 export type ChartColors = PlotColors & {
   border: string;
@@ -277,6 +277,151 @@ function coverPriceScale(axis: DailyAxis, dataPrices: number[], railPrices: numb
   axis.max = high + pad;
 }
 
+const LINE_PAD = 3;
+
+function barIndex(bars: Bar[], date: string): number {
+  return bars.findIndex((bar) => bar.date === date);
+}
+
+const SHOULDER_BARS = 10;
+
+function shoulderBefore(bars: Bar[], endExclusive: number, kind: "high" | "low"): number | null {
+  const start = Math.max(0, endExclusive - SHOULDER_BARS);
+  let found: number | null = null;
+  for (let i = start; i < endExclusive; i += 1) {
+    if (found == null || (kind === "high" ? bars[i].high >= bars[found].high : bars[i].low <= bars[found].low)) found = i;
+  }
+  return found;
+}
+
+function shoulderAfter(bars: Bar[], startExclusive: number, kind: "high" | "low"): number | null {
+  const end = Math.min(bars.length, startExclusive + 1 + SHOULDER_BARS);
+  let found: number | null = null;
+  for (let i = startExclusive + 1; i < end; i += 1) {
+    if (found == null || (kind === "high" ? bars[i].high > bars[found].high : bars[i].low < bars[found].low)) found = i;
+  }
+  return found;
+}
+
+const SWING_BAND = 0.03;
+
+function nearPrice(price: number, anchor: number): boolean {
+  const higher = Math.max(price, anchor);
+  if (higher <= 0) return false;
+  return Math.abs(price - anchor) / higher <= SWING_BAND;
+}
+
+/** Up to three highs, or lows, near the middle swing. A far shoulder is not one of them. */
+function matchingSwings(bars: Bar[], from: number, to: number, kind: "high" | "low", mid: Point): Point[] {
+  const found: Point[] = [];
+  const start = Math.max(0, from);
+  const end = Math.min(bars.length - 1, to);
+  for (let i = start; i <= end; i += 1) {
+    const price = kind === "high" ? bars[i].high : bars[i].low;
+    if (!nearPrice(price, mid.price)) continue;
+    let extreme = true;
+    for (let j = Math.max(start, i - 2); j <= Math.min(end, i + 2); j += 1) {
+      const other = kind === "high" ? bars[j].high : bars[j].low;
+      if (j !== i && (kind === "high" ? other > price : other < price)) extreme = false;
+    }
+    if (extreme) found.push({ date: bars[i].date, price });
+  }
+  if (!found.some((point) => point.date === mid.date)) found.push(mid);
+  found.sort((a, b) => a.date.localeCompare(b.date));
+  if (found.length <= 3) return found;
+  return found
+    .slice()
+    .sort((a, b) => Math.abs(a.price - mid.price) - Math.abs(b.price - mid.price))
+    .slice(0, 3)
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function extremeBefore(bars: Bar[], endExclusive: number, kind: "high" | "low"): number | null {
+  let found: number | null = null;
+  for (let i = 0; i < endExclusive; i += 1) {
+    if (found == null) {
+      found = i;
+      continue;
+    }
+    if (kind === "high" ? bars[i].high > bars[found].high : bars[i].low < bars[found].low) found = i;
+  }
+  return found;
+}
+
+function extendThrough(bars: Bar[], from: Point, to: Point): [Point, Point] {
+  const i0 = barIndex(bars, from.date);
+  const i1 = barIndex(bars, to.date);
+  if (i0 < 0 || i1 < 0 || i0 === i1) return [from, to];
+  const left = Math.max(0, Math.min(i0, i1) - LINE_PAD);
+  const right = Math.min(bars.length - 1, Math.max(i0, i1) + LINE_PAD);
+  const slope = (to.price - from.price) / (i1 - i0);
+  return [
+    { date: bars[left].date, price: from.price + slope * (left - i0) },
+    { date: bars[right].date, price: from.price + slope * (right - i0) },
+  ];
+}
+
+function rolePoint(points: PatternPoint[], placed: (Point | null)[], role: string, nth: number): Point | null {
+  let seen = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    if (points[i]?.role !== role) continue;
+    if (seen === nth) return placed[i];
+    seen += 1;
+  }
+  return null;
+}
+
+/** Extra lines for a double bottom or double top: the full W or M, the bottoms, the tops, and the trend into the pattern. */
+function reversalLines(
+  pattern: string | undefined,
+  points: PatternPoint[],
+  placed: (Point | null)[],
+  bars: Bar[],
+  colors: ChartColors,
+): Mark[] {
+  const bottom = pattern === "double_bottom";
+  const top = pattern === "double_top";
+  if (!bottom && !top) return [];
+  const first = rolePoint(points, placed, bottom ? "low" : "high", 0);
+  const mid = rolePoint(points, placed, bottom ? "peak" : "trough", 0);
+  const second = rolePoint(points, placed, bottom ? "low" : "high", 1);
+  if (!first || !mid || !second) return [];
+  const firstIndex = barIndex(bars, first.date);
+  const secondIndex = barIndex(bars, second.date);
+  if (firstIndex < 0 || secondIndex < 0) return [];
+
+  const lines: Mark[] = [];
+  const leftIndex = shoulderBefore(bars, firstIndex, bottom ? "high" : "low");
+  const rightIndex = shoulderAfter(bars, secondIndex, bottom ? "high" : "low");
+  const left = leftIndex == null ? null : { date: bars[leftIndex].date, price: bottom ? bars[leftIndex].high : bars[leftIndex].low };
+  const right = rightIndex == null ? null : { date: bars[rightIndex].date, price: bottom ? bars[rightIndex].high : bars[rightIndex].low };
+  if (left) lines.push(priceSegment(left, first, colors.warn));
+  if (right) lines.push(priceSegment(second, right, colors.warn));
+
+  const [pairStart, pairEnd] = extendThrough(bars, first, second);
+  lines.push(priceSegment(pairStart, pairEnd, bottom ? colors.down : colors.up));
+
+  const rails = matchingSwings(bars, leftIndex ?? firstIndex, rightIndex ?? secondIndex, bottom ? "high" : "low", mid);
+  if (rails.length >= 2) {
+    const [railStart, railEnd] = extendThrough(bars, rails[0], rails[rails.length - 1]);
+    lines.push(priceSegment(railStart, railEnd, colors.accent));
+  } else if (rails.length === 1) {
+    const only = rails[0];
+    const [railStart, railEnd] = extendThrough(bars, only, { date: second.date, price: only.price });
+    lines.push(priceSegment(railStart, railEnd, colors.accent));
+  }
+
+  const trendIndex = extremeBefore(bars, firstIndex, bottom ? "high" : "low");
+  if (trendIndex != null && trendIndex !== leftIndex) {
+    const trend = {
+      date: bars[trendIndex].date,
+      price: bottom ? bars[trendIndex].high : bars[trendIndex].low,
+    };
+    lines.push(priceSegment(trend, first, colors.faint, undefined, "dashed"));
+  }
+  return lines;
+}
+
 function priceSegment(from: Point, to: Point, color: string, label?: string, lineType?: string): [MarkEndpoint, MarkEndpoint] {
   return [
     {
@@ -393,6 +538,7 @@ export function buildDailyOption(input: {
     if (!from || !to || (from.date === to.date && from.price === to.price)) continue;
     markLineData.push(priceSegment(from, to, colors.warn));
   }
+  markLineData.push(...reversalLines(input.patternMark?.pattern, rawPoints, placedPoints, bars, colors));
   if (channel) {
     for (const [from, to] of railSegments) {
       markLineData.push(priceSegment(from, to, colors.warn, undefined, "dashed"));

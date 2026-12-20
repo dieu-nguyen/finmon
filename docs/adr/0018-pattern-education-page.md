@@ -15,6 +15,8 @@ History examples come from a one-time walk of stored daily bars. The walk uses t
 
 A chosen YouTube lesson is stored once in `pattern_video` and embedded on the page. The first lesson built this way is double bottom. Other patterns open the same page and say when examples or a video are not stored yet.
 
+On a double bottom chart the mark is the full W: the high before the first low, the two lows, the peak, and the high after the second low. A line joins the two bottoms. A line joins the two or three tops. A dashed trend line runs from the high before the pattern to the first low. That trend line is a guide and can be wrong. A double top uses the same lines, mirrored.
+
 ## Consequences
 
 ADR 0009 still holds for the catalog, the teaching rank, and Scan. The sentence that the Patterns page is only the card introduction is superseded by this decision. The live scan rules, freshness, floor, and cap are unchanged.
