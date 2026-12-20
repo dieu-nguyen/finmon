@@ -1536,7 +1536,13 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  max-width: 920px;
+  width: 100%;
+  max-width: none;
+}
+.pattern-lesson .chart-stack,
+.pattern-lesson .chart-canvas,
+.pattern-video {
+  width: 100%;
 }
 .pattern-lesson-back {
   margin: 0;

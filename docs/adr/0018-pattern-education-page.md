@@ -15,7 +15,7 @@ History examples come from a one-time walk of stored daily bars. The walk uses t
 
 A chosen YouTube lesson is stored once in `pattern_video` and embedded on the page. The first lesson built this way is double bottom. Other patterns open the same page and say when examples or a video are not stored yet.
 
-The Patterns page and the lesson have a language toggle at the top right. The choice is stored in the browser. Vietnamese copy is written for the double bottom lesson first. Other pattern pages stay in English until their Vietnamese text is written.
+The lesson uses the full width of the page, so the text, the history charts, and the video grow with the screen. The Patterns page and the lesson have a language toggle at the top right. The choice is stored in the browser. Vietnamese copy is written for the double bottom lesson first. Other pattern pages stay in English until their Vietnamese text is written.
 
 On a double bottom chart the mark is the full W: the high before the first low, the two lows, the peak, and the high after the second low. A line joins the two bottoms. A line joins the two or three tops. A dashed trend line runs from the high before the pattern to the first low. That trend line is a guide and can be wrong. A double top uses the same lines, mirrored.
 
