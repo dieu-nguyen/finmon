@@ -14,10 +14,6 @@ from typing import Any
 import httpx
 
 from app.config import Settings
-from app.log import get_logger, warn
-
-log = get_logger("finmon.dnse")
-
 
 def _rfc2822_now() -> str:
     return datetime.now(timezone.utc).strftime("%a, %d %b %Y %H:%M:%S %z")
@@ -81,6 +77,9 @@ class Quote:
     time: datetime | None = None
     board: str = ""
     volume: int | None = None
+    open: int | None = None
+    high: int | None = None
+    low: int | None = None
 
 
 def _pick(d: dict[str, Any], *keys: str) -> Any:
@@ -300,9 +299,32 @@ def parse_quote(payload: Any, ticker: str, *, is_index: bool = False) -> Quote:
         floor=to_dong(_pick(raw, "floor", "floorPrice"), is_index=is_index)
         if _pick(raw, "floor", "floorPrice") is not None
         else None,
+        time=_trade_time(_pick(raw, "time")),
         board=board_from(raw),
         volume=_trade_volume(raw),
+        open=_optional_dong(_pick(raw, "openPrice", "open"), is_index=is_index),
+        high=_optional_dong(_pick(raw, "highestPrice", "high"), is_index=is_index),
+        low=_optional_dong(_pick(raw, "lowestPrice", "low"), is_index=is_index),
     )
+
+
+def _optional_dong(value: Any, *, is_index: bool = False) -> int | None:
+    if value is None:
+        return None
+    price = to_dong(value, is_index=is_index)
+    return price if price > 0 else None
+
+
+def _trade_time(value: Any) -> datetime | None:
+    if value is None or value == "":
+        return None
+    text = str(value).strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S.%f", "%Y-%m-%d %H:%M:%S", "%Y-%m-%dT%H:%M:%S.%f", "%Y-%m-%dT%H:%M:%S"):
+        try:
+            return datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+    return None
 
 
 def _trade_volume(raw: dict[str, Any]) -> int | None:
@@ -417,52 +439,19 @@ class DnseClient:
         return {"boardId": board_id}
 
     def latest_quote(self, symbol: str, board_id: str | None = None) -> Quote:
+        """Today's candle fields come from the latest trade. A failed call raises."""
         params = self._dnse_board_params(board_id)
-        last = 0
-        ref = ceiling = floor = None
-        board = ""
-        volume = None
-        try:
-            trade = parse_quote(
-                self._request("GET", f"/price/{symbol}/trades/latest", params=params).json(),
-                symbol,
-            )
-            last = trade.last
-            board = trade.board
-            volume = trade.volume
-        except httpx.HTTPError as exc:
-            warn(log, "dnse quote ticker=%s part=trades error=%s", symbol, type(exc).__name__)
-        try:
-            quote = parse_quote(
-                self._request("GET", f"/price/{symbol}/quotes/latest", params=params).json(),
-                symbol,
-            )
-            last = last or quote.last
-            ref = quote.ref
-            ceiling = quote.ceiling
-            floor = quote.floor
-            board = board or quote.board
-            if volume is None:
-                volume = quote.volume
-        except httpx.HTTPError as exc:
-            warn(log, "dnse quote ticker=%s part=quotes error=%s", symbol, type(exc).__name__)
-        try:
-            extra = parse_quote(self._request("GET", f"/price/{symbol}/secdef").json(), symbol)
-            last = last or extra.last
-            ref = extra.ref if extra.ref is not None else ref
-            ceiling = extra.ceiling if extra.ceiling is not None else ceiling
-            floor = extra.floor if extra.floor is not None else floor
-            board = board or extra.board
-            if volume is None:
-                volume = extra.volume
-        except httpx.HTTPError as exc:
-            warn(log, "dnse quote ticker=%s part=secdef error=%s", symbol, type(exc).__name__)
+        trade = parse_quote(
+            self._request("GET", f"/price/{symbol}/trades/latest", params=params).json(),
+            symbol,
+        )
         return Quote(
             ticker=symbol,
-            last=last,
-            ref=ref,
-            ceiling=ceiling,
-            floor=floor,
-            board=board or (board_id or ""),
-            volume=volume,
+            last=trade.last,
+            time=trade.time,
+            board=trade.board or (board_id or ""),
+            volume=trade.volume,
+            open=trade.open,
+            high=trade.high,
+            low=trade.low,
         )

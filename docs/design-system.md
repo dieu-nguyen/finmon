@@ -18,26 +18,30 @@ Product context: dense Vietnam market monitor (catalog, daily chart, notes, aler
 
 ## 2. Tokens
 
-CSS custom properties on `:root`. Dark theme only in v1 (one theme).
+CSS custom properties on `:root`. Light theme only (one theme). The values come from the Stitch screens in `mockups/stitch/`. The decision is `docs/adr/0017-stitch-design-system.md`.
 
 ### 2.1 Color
 
 | Token | Hex | Use |
 | --- | --- | --- |
-| `--bg` | `#0e1116` | App background |
-| `--bg-elev` | `#161b22` | Panels, table header sticky |
-| `--bg-hover` | `#1c2330` | Row hover |
-| `--bg-selected` | `#1a2740` | Selected row / active nav |
-| `--border` | `#2a3340` | Hairlines |
-| `--text` | `#e6edf3` | Primary text |
-| `--text-muted` | `#8b9bb4` | Labels, as-of, secondary |
-| `--text-faint` | `#5c6b82` | Disabled, axis |
-| `--up` | `#3dd68c` | Positive change |
-| `--down` | `#f87171` | Negative change |
-| `--warn` | `#e3b341` | Stale, once-alert, caution |
-| `--accent` | `#6ea8fe` | Focus, links, active tab |
-| `--accent-muted` | `#6ea8fe33` | Focus ring fill |
-| `--overlay` | `#00000099` | Modal scrim |
+| `--bg` | `#f9f9f9` | App background |
+| `--bg-elev` | `#ffffff` | Panels, table header sticky |
+| `--bg-hover` | `#eeeeee` | Row hover |
+| `--bg-selected` | `#e5deff` | Selected row / active nav |
+| `--border` | `#c9c4d7` | Hairlines |
+| `--text` | `#1a1c1c` | Primary text |
+| `--text-muted` | `#484554` | Labels, as-of, secondary |
+| `--text-faint` | `#797586` | Disabled, axis |
+| `--up` | `#004e2d` | Positive change |
+| `--up-soft` | `#98f6bb` | Positive fill |
+| `--down` | `#ba1a1a` | Negative change |
+| `--down-soft` | `#ffdad6` | Negative fill |
+| `--warn` | `#8a5a00` | Stale, once-alert, caution |
+| `--accent` | `#5b3fd4` | Focus, links, active tab |
+| `--accent-ink` | `#431ebc` | Link text |
+| `--on-accent` | `#ffffff` | Text on an accent fill |
+| `--accent-muted` | `#e5deff` | Focus ring fill, pinned row |
+| `--overlay` | `#1a1c1c66` | Modal scrim |
 
 Chart plot area uses `--bg`. Grid `--border`. Candle up `--up`, down `--down`. Wick same as body. Volume bars 40% opacity of up/down.
 
@@ -50,12 +54,12 @@ Drawings: `--accent` default stroke; user may pick from `{accent, up, down, warn
 | Token | Value |
 | --- | --- |
 | `--font-ui` | `"IBM Plex Sans", "Noto Sans", sans-serif` |
-| `--font-num` | `"IBM Plex Mono", "Noto Sans Mono", ui-monospace, monospace` |
+| `--font-num` | `"IBM Plex Sans", "Noto Sans", sans-serif` |
 | `--fs-xs` | `11px` |
 | `--fs-sm` | `12px` |
-| `--fs-md` | `14px` |
-| `--fs-lg` | `16px` |
-| `--fs-xl` | `20px` |
+| `--fs-md` | `13px` |
+| `--fs-lg` | `15px` |
+| `--fs-xl` | `24px` |
 | `--lh` | `1.4` |
 | `--fw-reg` | `400` |
 | `--fw-med` | `500` |
@@ -65,11 +69,11 @@ Rules: ticker and all prices/%/volume use `--font-num`. Headings `--fs-lg` / `--
 
 ### 2.3 Space and radius
 
-`--space-1` 4px through `--space-8` 32px (multiples of 4). `--radius` 6px for controls. `--radius-sm` 4px for badges. Tables: no large rounding.
+`--space-1` 4px through `--space-8` 32px (multiples of 4). `--radius` 8px for controls. `--radius-sm` 4px for badges. Tables: no large rounding.
 
 ### 2.4 Control size
 
-One control height: **32px**. Icon buttons 32×32. Table row height **36px**. Header height **48px**. Left nav width **220px**.
+One control height: **32px**. Icon buttons 32×32. Table row height **36px**. Header min height **64px**. Left nav default width **224px**, and it can be dragged between 160px and 360px.
 
 ### 2.5 Motion
 
@@ -82,20 +86,22 @@ One control height: **32px**. Icon buttons 32×32. Table row height **36px**. He
 App shell (all authenticated pages):
 
 ```
-+------------------+----------------------------------------+
-| Brand + as-of    |  (top bar, 48px)                       |
-+------------------+----------------------------------------+
-| Nav              |  Page                                  |
-| Market           |                                        |
-| Alerts           |                                        |
-| (Scans later)    |                                        |
-+------------------+----------------------------------------+
++----------------------------------------------------------+
+| Logo, market strip, session, search          (header)    |
++--------+-------------------------------------------------+
+| Nav    |  Page                                           |
+| Market |                                                 |
+| Scan   |                                                 |
+| Trade  |                                                 |
+| Alert  |                                                 |
+| Pattern|                                                 |
++--------+-------------------------------------------------+
 ```
 
-- Top bar: product name `finmon`, last ingest time ICT (`YYYY-MM-DD HH:mm ICT`), connection chip (ok / stale / error).
-- Nav: text links, selected state `--bg-selected` + `--accent` left bar 2px.
+- Header: Stitch logo, the market strip, session state, symbol search, and the account mark.
+- Nav: Market, Scan, Trade, Alert, Pattern. Selected state `--bg-selected`. The nav can collapse to icons.
 - Page padding `--space-4`.
-- Symbol workspace (chart page): **left chart (flex 1)**, **right rail 360px** (tabs: Note / Company / Alert). Drawings live on the chart, not in the rail.
+- Symbol workspace: chart and paper trade on the left, side rail on the right (tabs: Company, Note, Alert, Scan). Drawings live on the chart, not in the rail.
 
 Breakpoints: v1 desktop only, min width 1200px. No mobile layout in v1.
 
@@ -145,7 +151,7 @@ Indicator toggles in a overflow “Indicators” menu (checkboxes + period numbe
 
 | State | UI |
 | --- | --- |
-| Loading catalog | Table skeleton rows, not a full-page spinner |
+| Loading catalog | Spinner in the page window until the first list arrives |
 | Load error | `Banner` error, retry button |
 | Stale data | Top-bar chip warn + `AsOf` |
 | Vnstock down | Company tab: `EmptyState` “Company data unavailable”; chart unchanged |

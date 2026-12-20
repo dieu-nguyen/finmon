@@ -129,31 +129,20 @@ describe("Scans named patterns", () => {
       </MemoryRouter>,
     );
 
-    expect(await screen.findByRole("link", { name: "VHM" })).toHaveAttribute("href", "/symbol/VHM?pattern=double_bottom");
+    const symbol = await screen.findByRole("link", { name: "VHM" });
+    expect(symbol).toHaveAttribute("href", "/symbol/VHM?pattern=double_bottom");
+    expect(symbol).toHaveAttribute("target", "_blank");
+    expect(symbol).toHaveAttribute("rel", "noopener noreferrer");
     const chart = screen.getByRole("link", { name: "Chart" });
     expect(chart).toHaveAttribute("href", "/symbol/VHM?pattern=double_bottom");
     expect(chart).toHaveAttribute("target", "_blank");
     expect(chart).toHaveAttribute("rel", "noopener noreferrer");
     expect(screen.getAllByText("Forming").length).toBeGreaterThan(0);
     const named = within(screen.getByRole("region", { name: "Named patterns" }));
-    const summary = within(named.getByRole("region", { name: "Named pattern summary" }));
+    expect(named.queryByRole("region", { name: "Named pattern summary" })).not.toBeInTheDocument();
     expect(named.queryByRole("heading", { name: "Matches" })).not.toBeInTheDocument();
-    expect(named.getByRole("region", { name: "Named pattern summary" }).compareDocumentPosition(named.getByRole("button", { name: "Scan" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(named.getByRole("button", { name: "Scan" }).compareDocumentPosition(named.getByRole("table", { name: "Named matches" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute("data-background", "#f9f9f9");
-    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute("data-legend", JSON.stringify(["Forming", "Confirmed"]));
-    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute(
-      "data-series",
-      JSON.stringify([
-        { name: "Forming", data: [1], color: "#5b3fd4" },
-        { name: "Confirmed", data: [0], color: "#004e2d" },
-      ]),
-    );
-    expect(summary.getByRole("columnheader", { name: "Pattern" })).toBeInTheDocument();
-    expect(summary.getByRole("columnheader", { name: "Confirmed" })).toBeInTheDocument();
-    expect(summary.getByRole("columnheader", { name: "Total" })).toBeInTheDocument();
-    const summaryRow = summary.getByRole("row", { name: /Double bottom/ });
-    expect(within(summaryRow).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["Double bottom", "1", "0", "1"]);
+    expect(named.queryByRole("columnheader", { name: "Total" })).not.toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Run" })).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Scanned" })).toBeInTheDocument();
     expect(screen.getByText("7")).toBeInTheDocument();
@@ -181,12 +170,10 @@ describe("Scans named patterns", () => {
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
     fireEvent.click(namedAgain.getByRole("combobox", { name: "Patterns" }));
     fireEvent.click(within(namedAgain.getByRole("listbox", { name: "Patterns" })).getByRole("option", { name: "Double top" }));
-    fireEvent.click(namedAgain.getByRole("button", { name: "Remove All" }));
+    fireEvent.click(namedAgain.getByRole("checkbox", { name: "All" }));
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeDisabled();
 
-    fireEvent.click(namedAgain.getByRole("combobox", { name: "Tickers" }));
-    fireEvent.change(namedAgain.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
-    fireEvent.click(await screen.findByRole("option", { name: /VHM/ }));
+    fireEvent.change(namedAgain.getByRole("textbox", { name: "Scan ticker" }), { target: { value: "vhm" } });
     expect(namedAgain.getByRole("button", { name: "Scan" })).toBeEnabled();
     fireEvent.click(namedAgain.getByRole("button", { name: "Scan" }));
 
@@ -225,8 +212,8 @@ describe("Scans named patterns", () => {
       json: async () => ({ as_of: null, patterns: [], scope: "all", tickers: [], hits: [] }),
     } as Response);
 
-    expect(await screen.findByText("No named pattern matches")).toBeInTheDocument();
-    expect(screen.getByText("No named pattern scan yet")).toBeInTheDocument();
+    expect(screen.queryByText("No named pattern matches")).not.toBeInTheDocument();
+    expect(await screen.findByText("No named pattern scan yet")).toBeInTheDocument();
     expect(screen.queryByText("Loading")).not.toBeInTheDocument();
   });
 
@@ -249,10 +236,8 @@ describe("Scans named patterns", () => {
     );
 
     const named = within(await screen.findByRole("region", { name: "Named patterns" }));
-    const summary = within(screen.getByRole("region", { name: "Named pattern summary" }));
-    expect(await summary.findByText("No named pattern matches")).toBeInTheDocument();
-    expect(summary.queryByTestId("named-summary-chart")).not.toBeInTheDocument();
-    expect(summary.queryByRole("columnheader", { name: "Pattern" })).not.toBeInTheDocument();
+    expect(await named.findByText("No named pattern scan yet")).toBeInTheDocument();
+    expect(named.queryByRole("region", { name: "Named pattern summary" })).not.toBeInTheDocument();
     fireEvent.click(named.getByRole("combobox", { name: "Patterns" }));
     const menu = () => screen.getByRole("listbox", { name: "Patterns" });
 
@@ -322,8 +307,8 @@ describe("Scans named patterns", () => {
 
     const named = within(await screen.findByRole("region", { name: "Named patterns" }));
     expect(await screen.findByText("No named pattern scan yet")).toBeInTheDocument();
-    const tickers = named.getByRole("combobox", { name: "Tickers" });
-    expect(tickers).toHaveTextContent("All");
+    expect(named.getByRole("checkbox", { name: "All" })).toBeChecked();
+    expect(named.getByRole("textbox", { name: "Scan ticker" })).toHaveValue("");
     expect(named.getByRole("button", { name: "Scan" })).toBeEnabled();
 
     fireEvent.click(named.getByRole("combobox", { name: "Patterns" }));
@@ -354,13 +339,9 @@ describe("Scans named patterns", () => {
     expect(posts[0]?.tickers).toEqual([]);
     expect(posts[0]?.patterns).toEqual(PATTERN_GUIDE.map((row) => row.id).filter((id) => id !== "cup_and_handle"));
 
-    fireEvent.click(named.getByRole("combobox", { name: "Tickers" }));
-    fireEvent.change(named.getByRole("combobox", { name: "Tickers" }), { target: { value: "VH" } });
-    fireEvent.click(await screen.findByRole("option", { name: /VHM/ }));
-    fireEvent.keyDown(named.getByRole("combobox", { name: "Tickers" }), { key: "Escape" });
-    const tickerBox = named.getByRole("combobox", { name: "Tickers" });
-    expect(within(tickerBox).queryByText("All")).not.toBeInTheDocument();
-    expect(tickerBox).toHaveTextContent("VHM");
+    fireEvent.change(named.getByRole("textbox", { name: "Scan ticker" }), { target: { value: "VHM" } });
+    expect(named.getByRole("checkbox", { name: "All" })).not.toBeChecked();
+    expect(named.getByRole("textbox", { name: "Scan ticker" })).toHaveValue("VHM");
     fireEvent.click(named.getByRole("button", { name: "Scan" }));
     await waitFor(() => expect(posts).toHaveLength(2));
     expect(posts[1]?.scope).toBe("subset");
@@ -408,43 +389,18 @@ describe("Scans named patterns", () => {
       </MemoryRouter>,
     );
 
-    const summary = within(await screen.findByRole("region", { name: "Named pattern summary" }));
-    const matches = within(screen.getByRole("region", { name: "Named patterns" }));
-    const chartSeries = () => summary.getByTestId("named-summary-chart").getAttribute("data-series");
-    const before = chartSeries();
-    expect(summary.getByTestId("named-summary-chart")).toHaveAttribute(
-      "data-categories",
-      JSON.stringify(["Double bottom", "Double top"]),
-    );
-    expect(before).toBe(
-      JSON.stringify([
-        { name: "Forming", data: [1, 0], color: "#5b3fd4" },
-        { name: "Confirmed", data: [0, 1], color: "#004e2d" },
-      ]),
-    );
+    const matches = within(await screen.findByRole("region", { name: "Named patterns" }));
+    expect(matches.queryByRole("region", { name: "Named pattern summary" })).not.toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VHM" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toBeInTheDocument();
 
     fireEvent.change(matches.getByRole("textbox", { name: "Ticker" }), { target: { value: "VNM" } });
     expect(matches.getByRole("link", { name: "VHM" })).toBeInTheDocument();
-    expect(chartSeries()).toBe(before);
 
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
     expect(matches.queryByRole("link", { name: "VHM" })).not.toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toHaveAttribute("href", "/symbol/VNM?pattern=double_top");
-    expect(chartSeries()).toBe(before);
-    expect(within(summary.getByRole("row", { name: /Double bottom/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      "Double bottom",
-      "1",
-      "0",
-      "1",
-    ]);
-    expect(within(summary.getByRole("row", { name: /Double top/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      "Double top",
-      "0",
-      "1",
-      "1",
-    ]);
+    expect(matches.getByRole("link", { name: "VNM" })).toHaveAttribute("target", "_blank");
   });
 
   it("changes the named chart when Right edge changes and leaves it when only State changes", async () => {
@@ -520,9 +476,7 @@ describe("Scans named patterns", () => {
       </MemoryRouter>,
     );
 
-    let summary = within(await screen.findByRole("region", { name: "Named pattern summary" }));
-    let matches = within(screen.getByRole("region", { name: "Named patterns" }));
-    const chartSeries = () => summary.getByTestId("named-summary-chart").getAttribute("data-series");
+    let matches = within(await screen.findByRole("region", { name: "Named patterns" }));
     expect(await matches.findByRole("link", { name: "VHM" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "VNM" })).toBeInTheDocument();
     expect(matches.getByRole("link", { name: "OLD" })).toBeInTheDocument();
@@ -530,28 +484,17 @@ describe("Scans named patterns", () => {
     expect(matches.getAllByText("Past 10")).toHaveLength(2);
     expect(matches.getByRole("combobox", { name: "State" })).toHaveValue("all");
     expect(matches.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(null);
-    expect(summary.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
-    expect(summary.queryByRole("spinbutton", { name: "Right edge" })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Look-alike" }));
     const lookalike = within(screen.getByRole("region", { name: (value) => value === "Look-alike" }));
     expect(lookalike.queryByRole("combobox", { name: "State" })).not.toBeInTheDocument();
     expect(lookalike.getByRole("spinbutton", { name: "Right edge" })).toHaveValue(10);
     fireEvent.click(screen.getByRole("button", { name: "Patterns" }));
-    summary = within(screen.getByRole("region", { name: "Named pattern summary" }));
     matches = within(screen.getByRole("region", { name: "Named patterns" }));
     const chartCalls = () => calls.filter((url) => namedScanPath(url) && url.includes("right_edge=") && !url.includes("state="));
-    const before = chartSeries();
-    expect(before).toBe(
-      JSON.stringify([
-        { name: "Forming", data: [2, 0], color: "#5b3fd4" },
-        { name: "Confirmed", data: [0, 2], color: "#004e2d" },
-      ]),
-    );
     expect(chartCalls().some((url) => url.includes("right_edge="))).toBe(false);
 
     fireEvent.change(matches.getByRole("combobox", { name: "State" }), { target: { value: "confirmed" } });
     expect(matches.getByRole("link", { name: "VHM" })).toBeInTheDocument();
-    expect(chartSeries()).toBe(before);
 
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
     expect(await matches.findByRole("link", { name: "VNM" })).toBeInTheDocument();
@@ -560,21 +503,12 @@ describe("Scans named patterns", () => {
     expect(matches.queryByRole("link", { name: "OLD" })).not.toBeInTheDocument();
     expect(calls.some((url) => url.includes("state=confirmed") && !url.includes("right_edge="))).toBe(true);
     expect(chartCalls()).toHaveLength(0);
-    expect(chartSeries()).toBe(before);
 
     fireEvent.change(matches.getByRole("spinbutton", { name: "Right edge" }), { target: { value: "10" } });
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
     expect(await matches.findByRole("link", { name: "VNM" })).toBeInTheDocument();
     expect(matches.queryByRole("link", { name: "LATE" })).not.toBeInTheDocument();
     expect(calls.some((url) => url.includes("state=confirmed") && url.includes("right_edge=10"))).toBe(true);
-    await waitFor(() =>
-      expect(chartSeries()).toBe(
-        JSON.stringify([
-          { name: "Forming", data: [1, 0], color: "#5b3fd4" },
-          { name: "Confirmed", data: [0, 1], color: "#004e2d" },
-        ]),
-      ),
-    );
 
     fireEvent.change(matches.getByRole("spinbutton", { name: "Right edge" }), { target: { value: "20" } });
     fireEvent.click(matches.getByRole("button", { name: "Search" }));
@@ -584,23 +518,9 @@ describe("Scans named patterns", () => {
     expect(matches.queryByRole("link", { name: "OLD" })).not.toBeInTheDocument();
     expect(calls.some((url) => url.includes("state=confirmed") && url.includes("right_edge=20"))).toBe(true);
     expect(chartCalls().some((url) => url.includes("right_edge=20"))).toBe(true);
-    await waitFor(() =>
-      expect(chartSeries()).toBe(
-        JSON.stringify([
-          { name: "Forming", data: [1, 0], color: "#5b3fd4" },
-          { name: "Confirmed", data: [0, 2], color: "#004e2d" },
-        ]),
-      ),
-    );
-    expect(within(summary.getByRole("row", { name: /Double top/ })).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
-      "Double top",
-      "0",
-      "2",
-      "2",
-    ]);
   });
 
-  it("pages every current match at 20, pinned names then volume", async () => {
+  it("pages every current match at 20, pinned names then 3-session average volume", async () => {
     const hits = [
       {
         ticker: "AAA",
@@ -612,6 +532,7 @@ describe("Scans named patterns", () => {
         pattern: "double_top",
         run_id: 2,
         volume: 1,
+        volume_avg: 1,
         watchlist: true,
       },
       {
@@ -623,7 +544,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
-        volume: 100,
+        volume: 5,
+        volume_avg: 100,
         watchlist: false,
       },
     ];
@@ -637,7 +559,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
-        volume: 50 - i,
+        volume: 900,
+        volume_avg: 50 - i,
         watchlist: false,
       });
     }
@@ -659,6 +582,27 @@ describe("Scans named patterns", () => {
     );
 
     const matches = within(await screen.findByRole("region", { name: "Named patterns" }));
+    expect(
+      within(matches.getByRole("table", { name: "Named matches" }))
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual([
+      "Ticker",
+      "Name",
+      "Last",
+      "Change",
+      "Volume",
+      "Pattern",
+      "State",
+      "Score",
+      "Industry",
+      "Market cap",
+      "Age",
+      "As of",
+      "Run",
+      "Scanned",
+      "",
+    ]);
     const tickers = () =>
       within(matches.getByRole("table", { name: "Named matches" }))
         .getAllByRole("row")

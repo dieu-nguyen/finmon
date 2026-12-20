@@ -1,10 +1,7 @@
 import ReactECharts from "echarts-for-react";
 import { useMemo } from "react";
 import type { Bar } from "../api";
-
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#e6edf3";
-}
+import { cssVar } from "./chartTokens";
 
 export function PriceChart({ bars }: { ticker: string; bars: Bar[] }) {
   const option = useMemo(() => {

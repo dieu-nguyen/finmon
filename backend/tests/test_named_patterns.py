@@ -529,11 +529,30 @@ def test_match_row_includes_quote_company_and_age(client, db, monkeypatch):
     assert hit["ticker"] == "VHM"
     assert hit["last"] == 150
     assert hit["volume"] == 1
+    assert hit["volume_avg"] == 1
     assert hit["change"] is not None
     assert hit["industry"] == "Real estate"
     assert hit["market_cap"] == 1200
     assert hit["sessions_behind"] == 0
     assert hit["watchlist"] is True
+
+
+def test_match_row_averages_the_three_newest_bar_volumes(client, db, monkeypatch):
+    window = _double_bottom(74, 82, 89)
+    db.add(_symbol("VHM", name="Vinhomes"))
+    bars = _ohlc("VHM", window)
+    bars[-1].volume = 10
+    bars[-2].volume = 20
+    bars[-3].volume = 60
+    bars[-4].volume = 900
+    db.add_all(bars)
+    db.commit()
+    monkeypatch.setattr(TelegramSender, "send", lambda self, text: True)
+    assert client.post("/api/named-scans", json={"patterns": ["double_bottom"], "scope": "all"}).status_code == 200
+    _settle(db)
+    hit = client.get("/api/named-scans").json()["hits"][0]
+    assert hit["volume"] == 10
+    assert hit["volume_avg"] == 30
 
 
 def test_ticker_fault_keeps_the_older_hit(client, db, monkeypatch):

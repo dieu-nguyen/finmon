@@ -3,7 +3,7 @@
 Status: accepted
 Date: 2026-10-17
 
-The "newest run first" order below is superseded. The Scans match list puts pinned watchlist symbols first, then trading volume descending, then ticker.
+The "newest run first" order below is superseded. The Scans match list puts pinned watchlist symbols first, then the average volume of each hit ticker's 3 newest stored bars, descending, then ticker. The row still shows the newest bar's volume. That average is read only for the hit tickers, and it is not stored.
 
 ## Context
 
@@ -15,7 +15,7 @@ Named patterns is one section. Look-alike is its own section. Each section opens
 
 The named chart is forming and confirmed counts for hits whose anchor is within that section's Right edge session count. The control defaults to 10 and is shared with the named match list. Pattern, ticker, and state narrow the match list only. The look-alike chart uses that section's own Right edge control, also default 10, and that same count narrows the look-alike hit list. Look-alike has no forming or confirmed filter.
 
-Search and 20-row pages are the body. Pinned watchlist symbols come first, then trading volume descending. The scan control is one row inside the section, not its own section.
+Search and 20-row pages are the body. Pinned watchlist symbols come first, then the average volume of each hit ticker's 3 newest stored bars, descending, then ticker. The row still shows the newest bar's volume. The scan control is one row inside the section, not its own section.
 
 Each named match row shows the run finish time in Asia/Ho_Chi_Minh.
 

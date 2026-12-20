@@ -53,26 +53,41 @@ def upsert_instrument(db: Session, inst: Instrument) -> None:
     row.listed = inst.listed
 
 
-def apply_quote_candle(db: Session, ticker: str, last: int, today: date, volume: int | None = None) -> None:
-    """Form today's candle from sampled last prices. A DNSE bar for today is left as stored."""
+def previous_bar(db: Session, ticker: str, today: date) -> DailyBar | None:
+    return db.scalar(
+        select(DailyBar).where(DailyBar.ticker == ticker, DailyBar.date < today).order_by(DailyBar.date.desc())
+    )
+
+
+def apply_quote_candle(
+    db: Session,
+    ticker: str,
+    last: int,
+    today: date,
+    volume: int | None = None,
+    *,
+    open_: int | None = None,
+    high: int | None = None,
+    low: int | None = None,
+) -> None:
+    """Write today's session candle. A DNSE bar for today is left as stored."""
     if last <= 0:
         return
     row = db.scalar(select(DailyBar).where(DailyBar.ticker == ticker, DailyBar.date == today))
     if row is not None and row.source == "dnse":
         return
+    open_price = open_ if open_ is not None and open_ > 0 else last
+    high_price = max(high or last, last, open_price)
+    low_price = min(low or last, last, open_price)
     if row is None:
-        prev = db.scalar(
-            select(DailyBar)
-            .where(DailyBar.ticker == ticker, DailyBar.date < today)
-            .order_by(DailyBar.date.desc())
-        )
+        prev = previous_bar(db, ticker, today)
         db.add(
             DailyBar(
                 ticker=ticker,
                 date=today,
-                open=prev.close if prev is not None else last,
-                high=last,
-                low=last,
+                open=open_price if open_ is not None and open_ > 0 else (prev.close if prev is not None else last),
+                high=high_price,
+                low=low_price,
                 close=last,
                 volume=volume or 0,
                 value=0,
@@ -80,8 +95,10 @@ def apply_quote_candle(db: Session, ticker: str, last: int, today: date, volume:
             )
         )
         return
-    row.high = max(row.high, last)
-    row.low = min(row.low, last)
+    if open_ is not None and open_ > 0:
+        row.open = open_
+    row.high = max(row.high, high_price)
+    row.low = min(row.low, low_price)
     row.close = last
     if volume is not None:
         row.volume = volume
@@ -151,6 +168,25 @@ def _save_snapshot(
     row.time = datetime.now(timezone.utc).replace(tzinfo=None)
 
 
+def _save_last(db: Session, ticker: str, last: int) -> None:
+    row = db.get(QuoteSnapshot, ticker)
+    if row is None:
+        db.add(
+            QuoteSnapshot(
+                ticker=ticker,
+                last=last,
+                ref=None,
+                ceiling=None,
+                floor=None,
+                time=datetime.now(timezone.utc).replace(tzinfo=None),
+                source="dnse",
+            )
+        )
+        return
+    row.last = last
+    row.time = datetime.now(timezone.utc).replace(tzinfo=None)
+
+
 def ingest_watchlist_quotes(
     db: Session,
     settings: Settings,
@@ -184,12 +220,33 @@ def ingest_watchlist_quotes(
                 if bar is None or bar.close <= 0:
                     continue
                 _save_snapshot(db, sym.ticker, bar.close, None, None, None)
-                apply_quote_candle(db, sym.ticker, bar.close, now.date(), volume=bar.volume)
+                apply_quote_candle(
+                    db,
+                    sym.ticker,
+                    bar.close,
+                    now.date(),
+                    volume=bar.volume,
+                    open_=bar.open,
+                    high=bar.high,
+                    low=bar.low,
+                )
             else:
                 quote = client.latest_quote(sym.ticker, board_id=sym.board or None)
-                _save_snapshot(db, sym.ticker, quote.last, quote.ref, quote.ceiling, quote.floor)
-                if quote.last:
-                    apply_quote_candle(db, sym.ticker, quote.last, now.date(), volume=quote.volume)
+                today = now.date()
+                traded_today = quote.time is not None and quote.time.date() == today and quote.last > 0
+                if traded_today:
+                    last = quote.last
+                    volume = quote.volume if quote.volume is not None else 0
+                    open_, high, low = quote.open, quote.high, quote.low
+                else:
+                    prev = previous_bar(db, sym.ticker, today)
+                    if prev is None or prev.close <= 0:
+                        continue
+                    last = prev.close
+                    volume = 0
+                    open_ = high = low = prev.close
+                _save_last(db, sym.ticker, last)
+                apply_quote_candle(db, sym.ticker, last, today, volume=volume, open_=open_, high=high, low=low)
             db.commit()
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"

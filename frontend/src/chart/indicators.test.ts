@@ -5,14 +5,14 @@ import type { PatternMark } from "./patternMarks";
 import { filterIndicators, INDICATORS, indicatorQuery, toggleIndicator } from "./indicators";
 
 const colors = {
-  up: "#3dd68c",
-  down: "#f87171",
-  border: "#2a3340",
-  faint: "#5c6b82",
-  elev: "#161b22",
-  text: "#e6edf3",
-  accent: "#6ea8fe",
-  warn: "#e3b341",
+  up: "#004e2d",
+  down: "#ba1a1a",
+  border: "#c9c4d7",
+  faint: "#797586",
+  elev: "#ffffff",
+  text: "#1a1c1c",
+  accent: "#5b3fd4",
+  warn: "#8a5a00",
 };
 
 const bars: Bar[] = [
@@ -103,7 +103,7 @@ describe("indicator drawing", () => {
     expect(volume).toMatchObject({ yAxisIndex: 1, xAxisIndex: 1 });
     expect(view.option.dataZoom[0].xAxisIndex).toEqual([0, 1]);
     expect(view.readouts.map((item) => item.label)).toEqual(["SMA (20)"]);
-    expect((line?.lineStyle as { color?: string } | undefined)?.color).toBe("#6ea8fe");
+    expect((line?.lineStyle as { color?: string } | undefined)?.color).toBe("#5b3fd4");
   });
 
   it("draws SMA and EMA on the price pane in different colors", () => {
@@ -113,8 +113,8 @@ describe("indicator drawing", () => {
     expect(view.option.grid).toHaveLength(2);
     expect(sma).toMatchObject({ yAxisIndex: 0 });
     expect(ema).toMatchObject({ yAxisIndex: 0 });
-    expect((sma?.lineStyle as { color?: string } | undefined)?.color).toBe("#6ea8fe");
-    expect((ema?.lineStyle as { color?: string } | undefined)?.color).toBe("#e3b341");
+    expect((sma?.lineStyle as { color?: string } | undefined)?.color).toBe("#5b3fd4");
+    expect((ema?.lineStyle as { color?: string } | undefined)?.color).toBe("#8a5a00");
   });
 
   it("draws SMA and RSI together without putting RSI on the price scale", () => {

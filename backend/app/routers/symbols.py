@@ -1,4 +1,5 @@
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import and_, case, func, or_, select, union_all
@@ -13,6 +14,20 @@ router = APIRouter(prefix="/api")
 
 _TYPES = {"stock", "etf", "index", "bond"}
 _PAGE_MAX = 50
+_ICT = ZoneInfo("Asia/Ho_Chi_Minh")
+
+
+def session_today() -> date:
+    return datetime.now(_ICT).date()
+
+
+def previous_session_close(bars: list[DailyBar], today: date) -> int | None:
+    """Close of the session before `today`. bars are newest first."""
+    if not bars:
+        return None
+    if bars[0].date == today:
+        return bars[1].close if len(bars) > 1 else None
+    return bars[0].close
 
 
 def _change(last: int | None, prev: int | None) -> float | None:
@@ -22,11 +37,12 @@ def _change(last: int | None, prev: int | None) -> float | None:
 
 
 def _prices(snap: QuoteSnapshot | None, bars: list[DailyBar]) -> tuple[int | None, int | None, int | None]:
-    """bars are newest first."""
+    """bars are newest first. Change uses the previous session close, not today's forming close."""
     volume = bars[0].volume if bars else None
+    today = session_today()
     if snap is not None:
         last = snap.last
-        prev = bars[0].close if bars else None
+        prev = previous_session_close(bars, today)
         return last, prev, volume
     last = bars[0].close if bars else None
     prev = bars[1].close if len(bars) > 1 else None

@@ -4,16 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { Bar } from "../api";
 import { IconButton, Select, formatDong } from "../design-system";
 import { ToolGlyph } from "../design-system/icons";
+import { cssVar } from "./chartTokens";
 import { buildDailyOption, type ChartColors } from "./dailyOption";
 import { barIndexFromPixel, drawingsAfterClick, type Drawing, type DrawingTool } from "./drawings";
 import type { PatternMark } from "./patternMarks";
 import { BAR_OPTIONS, DEFAULT_BAR_SIZE, DEFAULT_RANGE_MONTHS, RANGE_OPTIONS, type BarSize } from "./chartWindow";
 import { DEFAULT_INDICATOR_IDS } from "./indicators";
 import { IndicatorPicker } from "./IndicatorPicker";
-
-function cssVar(name: string): string {
-  return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || "#e6edf3";
-}
 
 type DrawState = {
   tool: DrawingTool;

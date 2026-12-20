@@ -1,12 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { api, type NamedScan, type Pattern, type PatternCatalogItem, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
+import { api, type NamedScan, type Pattern, type PatternHits, type PatternInput, type ScanFault, type ScanHit, type SymbolRow } from "../api";
 import { MultiSelect } from "../components/MultiSelect";
 import { patternLabel, stateLabel } from "../chart/patternMarks";
 import { patternMenuOptions, scannablePatternIds } from "../patterns/catalog";
-import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
+import { Banner, Button, ChangeCell, Checkbox, EmptyState, Input, PageLoading, PriceCell, Select, Table, Tabs, formatDong } from "../design-system";
 import { LookalikeScoreChart } from "./LookalikeScoreChart";
-import { NamedMatchChart } from "./NamedMatchChart";
 import { formatScannedAt } from "../time";
 import {
   MATCH_PAGE_SIZE,
@@ -15,7 +14,6 @@ import {
   orderLookalikeHits,
   orderNamedHits,
   summarizeLookalikeHits,
-  summarizeNamedHits,
 } from "./namedSummary";
 
 const emptyForm = {
@@ -116,9 +114,7 @@ export function Scans() {
   const [namedReady, setNamedReady] = useState(false);
   const [pickedPatterns, setPickedPatterns] = useState<string[]>(scannablePatternIds);
   const [scope, setScope] = useState<"all" | "subset">("all");
-  const [pickedTickers, setPickedTickers] = useState<string[]>([]);
-  const [tickerQuery, setTickerQuery] = useState("");
-  const [tickerOptions, setTickerOptions] = useState<PatternCatalogItem[]>([]);
+  const [scanTicker, setScanTicker] = useState("");
   const [scanning, setScanning] = useState(false);
   const [lookScanning, setLookScanning] = useState(false);
   const [matchPattern, setMatchPattern] = useState("");
@@ -128,7 +124,6 @@ export function Scans() {
   const [appliedMatch, setAppliedMatch] = useState(defaultMatch);
   const [listedHits, setListedHits] = useState<ScanHit[] | null>(null);
   const [matchPage, setMatchPage] = useState(0);
-  const [chartHits, setChartHits] = useState<ScanHit[] | null>(null);
   const [namedReload, setNamedReload] = useState(0);
   const [lookTicker, setLookTicker] = useState("");
   const [appliedLook, setAppliedLook] = useState("");
@@ -168,23 +163,20 @@ export function Scans() {
 
   useEffect(() => {
     const ctrl = new AbortController();
-    setChartHits(null);
     api
       .namedMatchList(appliedMatch.rightEdge == null ? "" : `?right_edge=${appliedMatch.rightEdge}`, { signal: ctrl.signal })
       .then((body) => {
         if (ctrl.signal.aborted) return;
         const stored = asScan(body);
-        setChartHits(stored.hits);
         setNamed(stored);
         if (!seededRun.current) {
           seededRun.current = true;
           setScope(stored.scope);
-          setPickedTickers(stored.tickers);
+          setScanTicker(stored.scope === "subset" ? stored.tickers.join(", ") : "");
         }
       })
       .catch((error: unknown) => {
         if (error instanceof Error && error.name === "AbortError") return;
-        if (!ctrl.signal.aborted) setChartHits([]);
       })
       .finally(() => {
         if (!ctrl.signal.aborted) setNamedReady(true);
@@ -201,7 +193,6 @@ export function Scans() {
         .then((body) => {
           const stored = asScan(body);
           setNamed(stored);
-          setChartHits(stored.hits);
           if (!scanPending(stored.status)) {
             setScanning(false);
             if (stored.status === "failed") setErr(stored.error || "Scan failed");
@@ -293,32 +284,6 @@ export function Scans() {
     };
   }, [refQ]);
 
-  useEffect(() => {
-    const q = tickerQuery.trim();
-    if (!q) {
-      setTickerOptions([]);
-      return;
-    }
-    const ctrl = new AbortController();
-    const timer = window.setTimeout(() => {
-      const params = new URLSearchParams();
-      params.set("q", q);
-      params.set("type", "stock,etf");
-      params.set("limit", "50");
-      params.set("offset", "0");
-      api
-        .symbols(`?${params.toString()}`, { signal: ctrl.signal })
-        .then((page) => setTickerOptions(page.items.map((row) => ({ id: row.ticker, label: `${row.ticker} ${row.name}` }))))
-        .catch((error: unknown) => {
-          if (error instanceof Error && error.name === "AbortError") return;
-        });
-    }, 200);
-    return () => {
-      window.clearTimeout(timer);
-      ctrl.abort();
-    };
-  }, [tickerQuery]);
-
   function fill(row: Pattern) {
     setForm({
       name: row.name,
@@ -339,9 +304,12 @@ export function Scans() {
     setLookPage(0);
   }
 
-  const scanDisabled = pickedPatterns.length === 0 || scanning || (scope === "subset" && pickedTickers.length === 0);
+  const scanTickers = scanTicker
+    .split(/[\s,]+/)
+    .map((ticker) => ticker.trim().toUpperCase())
+    .filter(Boolean);
+  const scanDisabled = pickedPatterns.length === 0 || scanning || (scope === "subset" && scanTickers.length === 0);
   const scopeText = named.scope === "subset" ? named.tickers.join(", ") || "Subset" : "All tickers";
-  const matchSummary = useMemo(() => summarizeNamedHits(chartHits ?? []), [chartHits]);
   const lookSpread = useMemo(() => summarizeLookalikeHits(hits?.kind === "named" ? [] : (hits?.hits ?? [])), [hits]);
   const lookRows = useMemo(
     () => filterLookalikeHits(orderLookalikeHits(hits?.kind === "named" ? [] : (hits?.hits ?? [])), appliedLook),
@@ -390,39 +358,6 @@ export function Scans() {
       <section className="scan-section" aria-label="Named patterns">
         <h2 className="section-label">Named patterns</h2>
         {named.errors && named.errors.length > 0 ? <Banner kind="warn">{faultText(named.errors)}</Banner> : null}
-        <section className="scan-overview" aria-label="Named pattern summary">
-          {!namedReady || chartHits == null ? (
-            <EmptyState text="Loading" />
-          ) : matchSummary.length === 0 ? (
-            <EmptyState text="No named pattern matches" />
-          ) : (
-            <>
-              <NamedMatchChart rows={matchSummary} />
-              <div className="scan-counts">
-              <Table className="heads-up" aria-label="Pattern counts">
-                <thead>
-                  <tr>
-                    <th>Pattern</th>
-                    <th className="num">Forming</th>
-                    <th className="num">Confirmed</th>
-                    <th className="num">Total</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {matchSummary.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.name}</td>
-                      <td className="num">{row.forming}</td>
-                      <td className="num">{row.confirmed}</td>
-                      <td className="num">{row.total}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-              </div>
-            </>
-          )}
-        </section>
         <div className="scan-action">
         <div className="scan-bar">
           <label className="field">
@@ -436,28 +371,36 @@ export function Scans() {
               all={{ mode: "select" }}
             />
           </label>
-          <label className="field">
-            Tickers
-            <MultiSelect
-              label="Tickers"
-              placeholder="Search tickers"
-              options={tickerOptions}
-              value={pickedTickers}
-              onChange={(ids) => {
-                setScope("subset");
-                setPickedTickers(ids);
-              }}
-              onQuery={setTickerQuery}
-              all={{
-                mode: "exclusive",
-                active: scope === "all",
-                onActiveChange: (active) => {
-                  setScope(active ? "all" : "subset");
-                  if (active) setPickedTickers([]);
-                },
-              }}
-            />
-          </label>
+          <div className="field">
+            <span>Ticker</span>
+            <div className="scan-ticker">
+              <label className="check-label">
+                <Checkbox
+                  checked={scope === "all"}
+                  onChange={(event) => {
+                    if (event.target.checked) {
+                      setScope("all");
+                      setScanTicker("");
+                      return;
+                    }
+                    setScope("subset");
+                  }}
+                />
+                All
+              </label>
+              <Input
+                aria-label="Scan ticker"
+                placeholder="Ticker"
+                value={scanTicker}
+                onChange={(event) => {
+                  const next = event.target.value.toUpperCase();
+                  setScanTicker(next);
+                  setScope(next.trim() ? "subset" : "all");
+                }}
+                style={{ width: 140, fontFamily: "var(--font-num)", textTransform: "uppercase" }}
+              />
+            </div>
+          </div>
           <Button
             type="button"
             disabled={scanDisabled}
@@ -469,7 +412,7 @@ export function Scans() {
                 .runNamedScan({
                   patterns: pickedPatterns,
                   scope,
-                  tickers: scope === "subset" ? pickedTickers : [],
+                  tickers: scope === "subset" ? scanTickers : [],
                 })
                 .then((body) => {
                   const stored = asScan(body);
@@ -484,7 +427,7 @@ export function Scans() {
                   }));
                   setPickedPatterns(stored.patterns);
                   setScope(stored.scope);
-                  setPickedTickers(stored.tickers);
+                  setScanTicker(stored.scope === "subset" ? stored.tickers.join(", ") : "");
                   setMatchPage(0);
                   setNamedReload((value) => value + 1);
                   if (!scanPending(stored.status)) setScanning(false);
@@ -566,7 +509,7 @@ export function Scans() {
           <Button type="submit">Search</Button>
         </form>
         {!namedReady || listedHits == null ? (
-          <EmptyState text="Loading" />
+          <PageLoading />
         ) : matchRows.length === 0 ? (
           <EmptyState text={named.hits.length === 0 ? (named.as_of ? "No names at or above the floor" : "No named pattern scan yet") : "No matches"} />
         ) : (
@@ -580,11 +523,11 @@ export function Scans() {
                   <th className="num">Last</th>
                   <th className="num">Change</th>
                   <th className="num">Volume</th>
-                  <th>Industry</th>
-                  <th className="num">Market cap</th>
                   <th>Pattern</th>
                   <th>State</th>
                   <th className="num">Score</th>
+                  <th>Industry</th>
+                  <th className="num">Market cap</th>
                   <th>Age</th>
                   <th>As of</th>
                   <th>Run</th>
@@ -596,7 +539,13 @@ export function Scans() {
                 {matchPageRows.map((hit) => (
                   <tr key={`${hit.run_id ?? ""}-${hit.ticker}-${hit.pattern ?? ""}`}>
                     <td className="ticker-cell">
-                      <Link to={`/symbol/${hit.ticker}?pattern=${hit.pattern ?? ""}`}>{hit.ticker}</Link>
+                      <Link
+                        to={`/symbol/${hit.ticker}?pattern=${hit.pattern ?? ""}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {hit.ticker}
+                      </Link>
                     </td>
                     <td>{hit.name}</td>
                     <td className="num">
@@ -606,8 +555,6 @@ export function Scans() {
                       <ChangeCell value={hit.change} />
                     </td>
                     <td className="num">{formatDong(hit.volume)}</td>
-                    <td>{hit.industry || "—"}</td>
-                    <td className="num">{formatDong(hit.market_cap)}</td>
                     <td>{patternLabel(hit.pattern, patternOptions)}</td>
                     <td>{stateLabel(hit.state)}</td>
                     <td className="score-cell">
@@ -616,6 +563,8 @@ export function Scans() {
                         <span style={{ width: `${Math.max(0, Math.min(100, hit.score * 100))}%` }} />
                       </span>
                     </td>
+                    <td>{hit.industry || "—"}</td>
+                    <td className="num">{formatDong(hit.market_cap)}</td>
                     <td>
                       <AgeCell count={hit.sessions_behind} />
                     </td>
@@ -665,7 +614,7 @@ export function Scans() {
         <h2 className="section-label">Look-alike</h2>
         <section aria-label="Look-alike summary">
           {selected != null && hits == null ? (
-            <EmptyState text="Loading" />
+            <PageLoading />
           ) : lookResult == null || lookResult.as_of == null ? (
             <EmptyState text={lookResult ? "No successful run yet" : "No look-alike result"} />
           ) : lookResult.reference_compared === false ? (
@@ -852,7 +801,7 @@ export function Scans() {
           <Button type="submit">Search</Button>
         </form>
         {selected != null && hits == null ? (
-          <EmptyState text="Loading" />
+          <PageLoading />
         ) : lookResult == null ? (
           <EmptyState text="No patterns yet" />
         ) : lookResult.as_of == null ? (

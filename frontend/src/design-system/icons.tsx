@@ -67,10 +67,20 @@ export function UserIcon() {
   );
 }
 
-export function PinIcon() {
+export function PinIcon({ filled = false }: { filled?: boolean }) {
   return (
-    <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M5 2.5h4l-.6 2.2H10L7.2 8.2 7 11.5 6.8 8.2 4 4.7h1.6L5 2.5z" />
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 16 16"
+      fill={filled ? "currentColor" : "none"}
+      stroke="currentColor"
+      strokeWidth="1.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d="M6.2 2.2h3.6l-.5 2.4H11.4L8.4 8.4 8 13.6 7.6 8.4 4.6 4.6h2.1L6.2 2.2z" />
     </svg>
   );
 }

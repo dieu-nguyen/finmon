@@ -4,14 +4,14 @@ import { buildDailyOption, FUTURE_RIGHT_OFFSET, FUTURE_SCROLL_BARS } from "./dai
 import { barIndexFromPixel, drawingsAfterClick, FIB_LEVELS, type Drawing } from "./drawings";
 
 const colors = {
-  up: "#3dd68c",
-  down: "#f87171",
-  border: "#2a3340",
-  faint: "#5c6b82",
-  elev: "#161b22",
-  text: "#e6edf3",
-  accent: "#6ea8fe",
-  warn: "#e3b341",
+  up: "#004e2d",
+  down: "#ba1a1a",
+  border: "#c9c4d7",
+  faint: "#797586",
+  elev: "#ffffff",
+  text: "#1a1c1c",
+  accent: "#5b3fd4",
+  warn: "#8a5a00",
 };
 
 const bars: Bar[] = [

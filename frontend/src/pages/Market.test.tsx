@@ -59,4 +59,54 @@ describe("Market search", () => {
     expect(searched[1]).toContain("type=all");
     expect(searched[1]).not.toContain("board=");
   });
+
+  it("shows a loading animation until the market list arrives", async () => {
+    let resolvePage: (value: Response) => void = () => undefined;
+    const pending = new Promise<Response>((resolve) => {
+      resolvePage = resolve;
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => pending),
+    );
+    render(
+      <MemoryRouter>
+        <Market />
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole("status", { name: "Loading" })).toBeInTheDocument();
+    expect(screen.queryByText("No symbols")).not.toBeInTheDocument();
+    resolvePage({
+      ok: true,
+      json: async () => page([{ ...row, ticker: "VHM", name: "Vinhomes", type: "stock" }]),
+    } as Response);
+    expect(await screen.findByText("VHM")).toBeInTheDocument();
+    expect(screen.queryByRole("status", { name: "Loading" })).not.toBeInTheDocument();
+  });
+
+  it("highlights a pinned row and fills its pin", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() =>
+        json(
+          page([
+            { ...row, ticker: "SSI", name: "SSI", type: "stock", watchlist: true },
+            { ...row, ticker: "VIX", name: "VIX", type: "stock", watchlist: false },
+          ]),
+        ),
+      ),
+    );
+    render(
+      <MemoryRouter>
+        <Market />
+      </MemoryRouter>,
+    );
+    const pinned = await screen.findByRole("row", { name: /SSI/ });
+    const plain = screen.getByRole("row", { name: /VIX/ });
+    expect(pinned).toHaveClass("pinned");
+    expect(plain).not.toHaveClass("pinned");
+    expect(screen.getByRole("button", { name: "Unpin" })).toHaveAttribute("aria-pressed", "true");
+    expect(pinned.querySelector("svg")).toHaveAttribute("fill", "currentColor");
+    expect(plain.querySelector("svg")).toHaveAttribute("fill", "none");
+  });
 });

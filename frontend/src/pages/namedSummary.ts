@@ -22,16 +22,22 @@ export type NamedHitOrder = {
   pattern?: string | null;
   run_id?: number | null;
   volume?: number | null;
+  volume_avg?: number | null;
   watchlist?: boolean | null;
 };
 
-/** Pinned watchlist names first, then higher trading volume, then ticker. */
+function namedSortVolume(hit: NamedHitOrder): number {
+  if (typeof hit.volume_avg === "number") return hit.volume_avg;
+  return typeof hit.volume === "number" ? hit.volume : -1;
+}
+
+/** Pinned watchlist names first, then higher 3-session average volume, then ticker. */
 export function orderNamedHits<T extends NamedHitOrder>(hits: readonly T[]): T[] {
   return [...hits].sort((a, b) => {
     const fav = Number(Boolean(b.watchlist)) - Number(Boolean(a.watchlist));
     if (fav !== 0) return fav;
-    const volA = typeof a.volume === "number" ? a.volume : -1;
-    const volB = typeof b.volume === "number" ? b.volume : -1;
+    const volA = namedSortVolume(a);
+    const volB = namedSortVolume(b);
     if (volA !== volB) return volB - volA;
     const ticker = a.ticker.localeCompare(b.ticker);
     if (ticker !== 0) return ticker;

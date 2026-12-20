@@ -97,15 +97,21 @@ def test_latest_quote_ignores_hose_board_id():
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(str(request.url))
         if request.url.path.endswith("/trades/latest"):
-            return httpx.Response(200, json={"trades": [{"matchPrice": 72, "boardId": "G1"}]})
-        if request.url.path.endswith("/quotes/latest"):
-            if request.url.params.get("boardId"):
-                return httpx.Response(404, json={"message": "not found boardId"})
-            return httpx.Response(200, json={"quotes": [{"boardId": "G1"}]})
-        if request.url.path.endswith("/secdef"):
             return httpx.Response(
                 200,
-                json=[{"basicPrice": 72, "ceilingPrice": 77, "floorPrice": 67, "boardId": "T4"}],
+                json={
+                    "trades": [
+                        {
+                            "matchPrice": 72,
+                            "boardId": "G1",
+                            "time": "2026-12-18 10:00:00",
+                            "openPrice": 71,
+                            "highestPrice": 73,
+                            "lowestPrice": 70.5,
+                            "totalVolumeTraded": 100,
+                        }
+                    ]
+                },
             )
         return httpx.Response(404)
 
@@ -115,6 +121,12 @@ def test_latest_quote_ignores_hose_board_id():
     )
     q = client.latest_quote("VHM", board_id="HOSE")
     assert q.last == 72_000
-    assert q.ref == 72_000
-    assert q.ceiling == 77_000
+    assert q.open == 71_000
+    assert q.high == 73_000
+    assert q.low == 70_500
+    assert q.volume == 1_000
+    assert q.time is not None and q.time.date().isoformat() == "2026-12-18"
+    assert len(seen) == 1
+    assert seen[0].endswith("/trades/latest") or "/trades/latest?" in seen[0]
     assert all("boardId=HOSE" not in u for u in seen)
+    assert all("/quotes/latest" not in u and "/secdef" not in u for u in seen)

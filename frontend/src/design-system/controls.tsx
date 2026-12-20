@@ -213,7 +213,16 @@ export function Modal({ children, onClose }: { children: ReactNode; onClose: () 
 }
 
 export function Spinner() {
-  return <div className="finmon-spinner" style={{ width: 16, height: 16, border: "2px solid var(--border)", borderTopColor: "var(--accent)", borderRadius: "50%" }} />;
+  return <div className="finmon-spinner" aria-hidden="true" />;
+}
+
+export function PageLoading() {
+  return (
+    <div className="page-loading" role="status" aria-label="Loading">
+      <Spinner />
+      <span>Loading</span>
+    </div>
+  );
 }
 
 export function AsOf({ time }: { time?: string | null }) {
