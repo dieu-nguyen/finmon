@@ -238,7 +238,12 @@ export type PatternExample = {
   state: string;
   window_start: string;
   window_end: string;
-  swings: { pattern?: string; points?: { role?: string; date: string; price: number }[]; neckline?: { date: string; price: number }[] };
+  swings: {
+    pattern?: string;
+    points?: { role?: string; date: string; price: number }[];
+    neckline?: { date: string; price: number }[];
+    confirmed_on?: string;
+  };
   volume_avg: number | null;
   chart_from: string;
   chart_to: string;

@@ -39,7 +39,16 @@ describe("Pattern lesson", () => {
                 state: "confirmed",
                 window_start: "2024-01-02",
                 window_end: "2024-03-01",
-                swings: { pattern: "double_bottom", points: [{ role: "low", date: "2024-01-10", price: 10 }], neckline: [] },
+                swings: {
+                  pattern: "double_bottom",
+                  points: [
+                    { role: "low", date: "2024-01-10", price: 10 },
+                    { role: "peak", date: "2024-02-01", price: 14 },
+                    { role: "low", date: "2024-02-20", price: 10 },
+                  ],
+                  neckline: [],
+                  confirmed_on: "2024-02-28",
+                },
                 volume_avg: 1200,
                 chart_from: "2023-12-01",
                 chart_to: "2024-04-01",
@@ -70,6 +79,7 @@ describe("Pattern lesson", () => {
     expect(screen.getByText(/reversal/)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "When to use it" })).toBeInTheDocument();
     expect(await screen.findByRole("article", { name: "AAA example" })).toBeInTheDocument();
+    expect(screen.getByText(/closed above the neckline on 2024-02-28/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "AAA" })).toHaveAttribute("href", "/symbol/AAA");
     await waitFor(() => expect(screen.getByTestId("daily-chart")).toHaveTextContent("AAA"));
     const frame = screen.getByTitle("Double Bottom Patterns Explained: Know Your Ws in Trading");

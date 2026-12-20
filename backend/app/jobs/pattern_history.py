@@ -169,10 +169,12 @@ def chart_span(dates: list[date], window_start: date, window_end: date) -> tuple
     return dates[from_i], dates[to_i]
 
 
-def _ranked(db: Session, pattern: str, *, historical: bool) -> list[PatternHistoryHit]:
+def _ranked(db: Session, pattern: str, *, historical: bool, state: str | None = None) -> list[PatternHistoryHit]:
     stmt = select(PatternHistoryHit).where(PatternHistoryHit.pattern == pattern)
     if historical:
         stmt = stmt.where(PatternHistoryHit.sessions_after >= FRESH_SESSIONS)
+    if state is not None:
+        stmt = stmt.where(PatternHistoryHit.state == state)
     stmt = stmt.order_by(
         PatternHistoryHit.score.desc(),
         PatternHistoryHit.volume_avg.desc(),
@@ -182,22 +184,34 @@ def _ranked(db: Session, pattern: str, *, historical: bool) -> list[PatternHisto
     return list(db.scalars(stmt).all())
 
 
+def _pool(db: Session, pattern: str, state: str | None = None) -> list[PatternHistoryHit]:
+    return _ranked(db, pattern, historical=True, state=state) or _ranked(db, pattern, historical=False, state=state)
+
+
+def _take(pool: list[PatternHistoryHit], seen: set[str]) -> PatternHistoryHit | None:
+    for row in pool:
+        if row.ticker not in seen:
+            return row
+    return pool[0] if pool else None
+
+
 def choose_examples(db: Session, pattern: str, limit: int = EXAMPLE_COUNT) -> list[PatternHistoryHit]:
-    """Highest score, then the 3-session average volume stored with the hit."""
-    pool = _ranked(db, pattern, historical=True) or _ranked(db, pattern, historical=False)
+    """One forming and one confirmed when both exist. Each is highest score, then 3-session volume."""
     chosen: list[PatternHistoryHit] = []
     seen: set[str] = set()
-    for row in pool:
-        if row.ticker in seen:
+    for state in ("forming", "confirmed"):
+        row = _take(_pool(db, pattern, state), seen)
+        if row is None:
             continue
         chosen.append(row)
         seen.add(row.ticker)
         if len(chosen) == limit:
             return chosen
-    for row in pool:
-        if row in chosen:
+    for row in _pool(db, pattern):
+        if row.ticker in seen:
             continue
         chosen.append(row)
+        seen.add(row.ticker)
         if len(chosen) == limit:
             break
     return chosen

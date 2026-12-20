@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from app.jobs.pattern_history import choose_examples, run_history_scan, walk_ticker
 from app.models import DailyBar, PatternHistoryHit, PatternVideo, ScanHit
 from app.patterns.named import FRESH_SESSIONS, LOOKBACK
+from app.patterns.windows import Window
 from tests.test_named_patterns import _double_bottom, _ohlc
 from tests.test_pattern_compare import _symbol
 
@@ -80,6 +81,31 @@ def test_lesson_examples_sort_by_score_then_three_day_volume(client, db):
     assert body["examples"][0]["chart_to"] >= body["examples"][0]["window_end"]
     assert body["video"]["video_id"] == "vU3wG90nwd4"
     assert LOOKBACK == 90
+
+
+def test_lesson_examples_keep_one_forming_and_one_confirmed(db):
+    forming = _double_bottom(70, 78, 86)
+    confirmed = _double_bottom(70, 78, 86)
+    closes = list(confirmed.closes)
+    closes[88] = 131
+    confirmed = Window(
+        closes=closes,
+        window_start=confirmed.window_start,
+        window_end=confirmed.window_end,
+        highs=[max(high, close) for high, close in zip(confirmed.highs, closes)],
+        lows=list(confirmed.lows),
+        dates=list(confirmed.dates),
+    )
+    db.add(_symbol("AAA", name="Forming"))
+    db.add(_symbol("CCC", name="Confirmed"))
+    db.add_all(_extend("AAA", forming, FRESH_SESSIONS + 8, 9000))
+    db.add_all(_extend("CCC", confirmed, FRESH_SESSIONS + 8, 100))
+    db.commit()
+    run_history_scan(db, "double_bottom")
+
+    chosen = choose_examples(db, "double_bottom")
+    assert [row.state for row in chosen] == ["forming", "confirmed"]
+    assert [row.ticker for row in chosen] == ["AAA", "CCC"]
 
 
 def test_unknown_pattern_lesson_is_404(client):

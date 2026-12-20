@@ -1584,6 +1584,11 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   font-weight: 600;
   color: var(--accent);
 }
+.pattern-example-note {
+  margin: 0;
+  color: var(--text);
+  font-size: var(--fs-sm);
+}
 .pattern-video iframe {
   width: 100%;
   aspect-ratio: 16 / 9;

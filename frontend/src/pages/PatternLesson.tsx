@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { api, type Bar, type PatternExample, type PatternLesson as PatternLessonBody } from "../api";
 import { DailyChart } from "../chart/DailyChart";
 import { markFrom } from "../chart/patternMarks";
-import { Banner, Button, EmptyState, PageLoading } from "../design-system";
+import { Banner, Button, EmptyState, PageLoading, formatDong } from "../design-system";
 import { PATTERN_GUIDE } from "../patterns/catalog";
 import { PatternLangToggle } from "../patterns/PatternLangToggle";
 import {
@@ -14,6 +14,33 @@ import {
   type PatternLang,
 } from "../patterns/patternLang";
 import { PatternSchematic } from "../patterns/schematic";
+
+function pointOf(example: PatternExample, role: string, nth = 0) {
+  const points = example.swings.points ?? [];
+  return points.filter((point) => point.role === role)[nth] ?? null;
+}
+
+function exampleNote(example: PatternExample, lang: PatternLang, patternId: string): string | null {
+  if (patternId !== "double_bottom") return null;
+  const first = pointOf(example, "low", 0);
+  const peak = pointOf(example, "peak");
+  const second = pointOf(example, "low", 1);
+  if (!first || !peak || !second) return null;
+  const confirmedOn = typeof example.swings.confirmed_on === "string" ? example.swings.confirmed_on : null;
+  const vi = lang === "vi";
+  const lows = vi
+    ? `Hai đáy là ${formatDong(first.price)} ngày ${first.date} và ${formatDong(second.price)} ngày ${second.date}. Đường cổ là đỉnh ${formatDong(peak.price)} ngày ${peak.date}.`
+    : `The two lows are ${formatDong(first.price)} on ${first.date} and ${formatDong(second.price)} on ${second.date}. The neckline is the peak at ${formatDong(peak.price)} on ${peak.date}.`;
+  if (example.state === "confirmed") {
+    const when = confirmedOn ?? example.window_end;
+    return vi
+      ? `${lows} Mẫu này đã xác nhận: giá đóng cửa trên đường cổ ngày ${when}. Biểu đồ gồm các phiên sau lần xác nhận đó.`
+      : `${lows} This match is confirmed: price closed above the neckline on ${when}. The chart includes the sessions after that close.`;
+  }
+  return vi
+    ? `${lows} Mẫu này đang hình thành: đến ${example.window_end} cả hai đáy đã có và giá chưa đóng cửa trên đường cổ.`
+    : `${lows} This match is forming: by ${example.window_end} both lows were in place and price had not closed above the neckline.`;
+}
 
 function ExampleChart({ example, empty }: { example: PatternExample; empty: string }) {
   const [bars, setBars] = useState<Bar[] | null>(null);
@@ -164,6 +191,7 @@ export function PatternLesson() {
                 {copy.score} {example.score.toFixed(2)}
               </span>
             </div>
+            {exampleNote(example, lang, pattern.id) ? <p className="pattern-example-note">{exampleNote(example, lang, pattern.id)}</p> : null}
             <ExampleChart example={example} empty={copy.noBars(example.ticker)} />
           </article>
         ))}
