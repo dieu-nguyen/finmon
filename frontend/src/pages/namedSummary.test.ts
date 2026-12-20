@@ -20,13 +20,13 @@ describe("summarizeNamedHits", () => {
     expect(summarizeNamedHits([])).toEqual([]);
   });
 
-  it("orders pinned names first, then trading volume descending", () => {
+  it("orders pinned names first, then 3-session average volume descending", () => {
     expect(
       orderNamedHits([
-        { ticker: "AAA", score: 1, pattern: "double_top", volume: 5, watchlist: false },
-        { ticker: "MMM", score: 0.8, pattern: "double_bottom", volume: 50, watchlist: false },
-        { ticker: "PIN", score: 0.1, pattern: "double_bottom", volume: 1, watchlist: true },
-        { ticker: "T00", score: 0.9, pattern: "double_bottom", volume: 40, watchlist: false },
+        { ticker: "AAA", score: 1, pattern: "double_top", volume: 900, volume_avg: 5, watchlist: false },
+        { ticker: "MMM", score: 0.8, pattern: "double_bottom", volume: 10, volume_avg: 50, watchlist: false },
+        { ticker: "PIN", score: 0.1, pattern: "double_bottom", volume: 1, volume_avg: 1, watchlist: true },
+        { ticker: "T00", score: 0.9, pattern: "double_bottom", volume: 80, volume_avg: 40, watchlist: false },
       ]).map((hit) => hit.ticker),
     ).toEqual(["PIN", "MMM", "T00", "AAA"]);
   });

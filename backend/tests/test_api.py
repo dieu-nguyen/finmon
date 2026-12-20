@@ -133,7 +133,7 @@ def test_change_uses_previous_session_close(client, db):
     assert abs(row["change"] - ((10500 - 9820) / 9820 * 100)) < 1e-6
 
 
-def test_market_list_sorts_by_seven_session_average_volume(client, db):
+def test_market_list_sorts_by_latest_volume(client, db):
     from datetime import datetime, timedelta
     from zoneinfo import ZoneInfo
 
@@ -158,7 +158,7 @@ def test_market_list_sorts_by_seven_session_average_volume(client, db):
         )
     db.commit()
     tickers = [row["ticker"] for row in client.get("/api/symbols").json()["items"]]
-    assert tickers[:2] == ["AAA", "BBB"]
+    assert tickers[:2] == ["BBB", "AAA"]
     shown = {row["ticker"]: row["volume"] for row in client.get("/api/symbols").json()["items"]}
     assert shown["BBB"] == 1000
     assert shown["AAA"] == 200

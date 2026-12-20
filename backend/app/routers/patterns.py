@@ -270,6 +270,7 @@ def _named_hit_out(
     last: int | None = None,
     change: float | None = None,
     volume: int | None = None,
+    volume_avg: float | None = None,
     industry: str | None = None,
     market_cap: float | None = None,
     watchlist: bool = False,
@@ -289,6 +290,7 @@ def _named_hit_out(
         last=last,
         change=change,
         volume=volume,
+        volume_avg=volume_avg,
         industry=industry,
         market_cap=market_cap,
         watchlist=watchlist,
@@ -326,8 +328,11 @@ def _industry_and_cap(payload: object) -> tuple[str | None, float | None]:
     return industry, market_cap
 
 
-def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None, float | None, int | None]]:
-    """Last, change, and volume from the quote and the two newest closes. Dates and closes only."""
+_SCAN_SORT_SESSIONS = 3
+
+
+def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None, float | None, int | None, float | None]]:
+    """Last, change, newest volume, and the average volume of the 3 newest bars. Hit tickers only."""
     unique = list(dict.fromkeys(ticker.strip().upper() for ticker in tickers if ticker and ticker.strip()))
     if not unique:
         return {}
@@ -336,7 +341,7 @@ def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None,
         select(DailyBar.ticker, DailyBar.date, DailyBar.close, DailyBar.volume)
         .where(DailyBar.ticker == ticker)
         .order_by(DailyBar.date.desc())
-        .limit(2)
+        .limit(_SCAN_SORT_SESSIONS)
         for ticker in unique
     ]
     rows = db.execute(parts[0] if len(parts) == 1 else union_all(*parts)).all()
@@ -346,11 +351,12 @@ def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None,
         if parsed is None:
             continue
         grouped.setdefault(str(ticker), []).append((parsed, int(close), int(volume)))
-    facts: dict[str, tuple[int | None, float | None, int | None]] = {}
+    facts: dict[str, tuple[int | None, float | None, int | None, float | None]] = {}
     for ticker in unique:
         bars = sorted(grouped.get(ticker, []), key=lambda item: item[0], reverse=True)
         snap = snaps.get(ticker)
         volume = bars[0][2] if bars else None
+        volume_avg = (sum(bar[2] for bar in bars) / len(bars)) if bars else None
         today = session_today()
         if snap is not None:
             last: int | None = snap.last
@@ -361,7 +367,7 @@ def _quote_facts(db: Session, tickers: list[str]) -> dict[str, tuple[int | None,
         else:
             last = bars[0][1] if bars else None
             prev = bars[1][1] if len(bars) > 1 else None
-        facts[ticker] = (last, _change(last, prev), volume)
+        facts[ticker] = (last, _change(last, prev), volume, volume_avg)
     return facts
 
 
@@ -569,7 +575,7 @@ def _read_named_market(
     hit_rows: list[HitOut] = []
     for hit in narrowed:
         symbol = hit.ticker.strip().upper()
-        last, change, volume = quotes.get(symbol, (None, None, None))
+        last, change, volume, volume_avg = quotes.get(symbol, (None, None, None, None))
         industry, market_cap = companies.get(symbol, (None, None))
         hit_rows.append(
             _named_hit_out(
@@ -580,6 +586,7 @@ def _read_named_market(
                 last=last,
                 change=change,
                 volume=volume,
+                volume_avg=volume_avg,
                 industry=industry,
                 market_cap=market_cap,
                 watchlist=symbol in pinned,

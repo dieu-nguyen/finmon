@@ -143,6 +143,7 @@ export type ScanHit = {
   last?: number | null;
   change?: number | null;
   volume?: number | null;
+  volume_avg?: number | null;
   industry?: string | null;
   market_cap?: number | null;
   watchlist?: boolean;

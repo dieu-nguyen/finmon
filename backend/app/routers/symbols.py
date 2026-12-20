@@ -2,7 +2,7 @@ from datetime import date, datetime
 from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from sqlalchemy import case, func, or_, select, true, union_all
+from sqlalchemy import and_, case, func, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.chart_bars import INTERVALS, aggregate_candles, chart_window
@@ -15,7 +15,6 @@ router = APIRouter(prefix="/api")
 _TYPES = {"stock", "etf", "index", "bond"}
 _PAGE_MAX = 50
 _ICT = ZoneInfo("Asia/Ho_Chi_Minh")
-_SORT_SESSIONS = 7
 
 
 def session_today() -> date:
@@ -198,22 +197,23 @@ def list_symbols(
     if clauses:
         stmt = stmt.where(*clauses)
         count_stmt = count_stmt.where(*clauses)
-    # Seven newest bars per ticker on uq_daily_bar_ticker_date. Not a window over every bar.
-    recent = (
-        select(DailyBar.volume.label("volume"))
-        .where(DailyBar.ticker == Symbol.ticker)
-        .order_by(DailyBar.date.desc())
-        .limit(_SORT_SESSIONS)
-        .correlate(Symbol)
+    # One newest date per ticker on uq_daily_bar_ticker_date, then that bar's volume.
+    # A per-symbol ORDER BY date DESC inside the sort filesorts each ticker's history.
+    latest_dates = select(DailyBar.ticker, func.max(DailyBar.date).label("date")).group_by(DailyBar.ticker).subquery()
+    latest_volume = (
+        select(DailyBar.ticker.label("ticker"), DailyBar.volume.label("volume"))
+        .join(
+            latest_dates,
+            and_(DailyBar.ticker == latest_dates.c.ticker, DailyBar.date == latest_dates.c.date),
+        )
         .subquery()
     )
-    sort_volume = select(func.avg(recent.c.volume).label("avg_volume")).lateral("sort_volume")
-    stmt = stmt.outerjoin(sort_volume, true())
+    stmt = stmt.outerjoin(latest_volume, latest_volume.c.ticker == Symbol.ticker)
     pinned_first = case((WatchlistItem.ticker.is_not(None), 0), else_=1)
     if rank is not None:
-        stmt = stmt.order_by(rank, pinned_first, sort_volume.c.avg_volume.desc(), Symbol.ticker)
+        stmt = stmt.order_by(rank, pinned_first, latest_volume.c.volume.desc(), Symbol.ticker)
     else:
-        stmt = stmt.order_by(pinned_first, sort_volume.c.avg_volume.desc(), Symbol.ticker)
+        stmt = stmt.order_by(pinned_first, latest_volume.c.volume.desc(), Symbol.ticker)
 
     total = int(db.scalar(count_stmt) or 0)
     page = db.execute(stmt.limit(limit).offset(offset)).all()

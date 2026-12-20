@@ -526,7 +526,7 @@ describe("Scans named patterns", () => {
     expect(chartCalls().some((url) => url.includes("right_edge=20"))).toBe(true);
   });
 
-  it("pages every current match at 20, pinned names then volume", async () => {
+  it("pages every current match at 20, pinned names then 3-session average volume", async () => {
     const hits = [
       {
         ticker: "AAA",
@@ -538,6 +538,7 @@ describe("Scans named patterns", () => {
         pattern: "double_top",
         run_id: 2,
         volume: 1,
+        volume_avg: 1,
         watchlist: true,
       },
       {
@@ -549,7 +550,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
-        volume: 100,
+        volume: 5,
+        volume_avg: 100,
         watchlist: false,
       },
     ];
@@ -563,7 +565,8 @@ describe("Scans named patterns", () => {
         state: "forming",
         pattern: "double_bottom",
         run_id: 10,
-        volume: 50 - i,
+        volume: 900,
+        volume_avg: 50 - i,
         watchlist: false,
       });
     }
