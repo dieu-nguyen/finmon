@@ -440,7 +440,7 @@ export function SymbolPage() {
             disabled={row == null}
             onClick={() => void togglePin()}
           >
-            <PinIcon />
+            <PinIcon filled={Boolean(row?.watchlist)} />
           </button>
           {row?.board ? <span className="board-pill">{displayBoard(row.board)}</span> : null}
           {row?.name ? <span className="quote-name">{row.name}</span> : null}

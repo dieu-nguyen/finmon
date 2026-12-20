@@ -468,6 +468,8 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
 }
 .market-table tbody tr { cursor: pointer; }
 .market-table tbody tr:hover td { background: var(--bg-hover); }
+.market-table tbody tr.pinned td { background: var(--accent-muted); }
+.market-table tbody tr.pinned:hover td { background: #d9d0ff; }
 .ticker-cell {
   font-family: var(--font-num);
   font-weight: 500;
@@ -506,8 +508,15 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
   color: var(--text-muted);
   cursor: pointer;
 }
-.pin-btn.on { color: var(--accent); }
-.pin-btn:hover { background: var(--bg); color: var(--text); }
+.pin-btn.on {
+  color: var(--accent);
+  background: var(--bg-elev);
+}
+.pin-btn:hover { background: var(--bg-hover); color: var(--text); }
+.pin-btn.on:hover {
+  background: var(--bg-elev);
+  color: var(--accent-ink);
+}
 .pager {
   display: flex;
   justify-content: space-between;

@@ -169,7 +169,7 @@ export function Market() {
               {page.items.map((r) => {
                 const hint = widened ? typeHint(segment, r) : null;
                 return (
-                  <tr key={r.ticker} onClick={() => nav(`/symbol/${r.ticker}`)}>
+                  <tr key={r.ticker} className={r.watchlist ? "pinned" : undefined} onClick={() => nav(`/symbol/${r.ticker}`)}>
                     <td className="ticker-cell">{r.ticker}</td>
                     <td>
                       {r.name}
@@ -201,7 +201,7 @@ export function Market() {
                           setReloadKey((n) => n + 1);
                         }}
                       >
-                        <PinIcon />
+                        <PinIcon filled={r.watchlist} />
                       </button>
                     </td>
                   </tr>
