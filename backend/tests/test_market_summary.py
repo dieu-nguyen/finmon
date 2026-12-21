@@ -42,7 +42,8 @@ def test_summary_is_thirty_vnindex_sessions(client, db):
         db.add(_bar("VNINDEX", day, 100_000 + i * 100))
     db.add(_symbol("OLD"))
     db.add(_bar("OLD", date(2020, 6, 1), 10, value=9_000_000_000_000))
-    db.add(_bar("VNINDEX", days[-1] + timedelta(days=1), 999_999, source="quote"))
+    quote_day = days[-1] + timedelta(days=1)
+    db.add(_bar("VNINDEX", quote_day, 999_999, source="quote"))
     db.commit()
 
     resp = client.get("/api/market/summary")
@@ -51,9 +52,10 @@ def test_summary_is_thirty_vnindex_sessions(client, db):
     assert body["sessions"] == 30
     assert len(body["days"]) == 30
     assert len(body["index"]["closes"]) == 30
-    assert body["as_of"] == days[-1].isoformat()
-    assert body["days"][0]["date"] == days[-30].isoformat()
-    assert body["days"][-1]["date"] == days[-1].isoformat()
+    assert body["as_of"] == quote_day.isoformat()
+    assert body["days"][0]["date"] == days[-29].isoformat()
+    assert body["days"][-1]["date"] == quote_day.isoformat()
+    assert body["index"]["close"] == 9999.99
     assert all(day["value"] == 0 for day in body["days"])
     ignored = client.get("/api/market/summary", params={"sessions": 7})
     assert ignored.status_code == 200
@@ -128,9 +130,9 @@ def test_breadth_counts_missing_bar_and_flat_close(client, db):
     day = client.get("/api/market/summary").json()["days"][-1]
     assert day["date"] == latest.isoformat()
     assert day["up"] == 2
-    assert day["down"] == 1
+    assert day["down"] == 2
     assert day["flat"] == 1
-    assert day["value"] == 100 + 200 + 300 + 50 + 25 + 80
+    assert day["value"] == 100 + 200 + 300 + 50 + 25 + 80 + 999_999
 
 
 def test_value_sum_and_all_zero_window(client, db):
@@ -222,6 +224,32 @@ def test_industry_area_is_average_volume_of_the_last_seven_sessions(client, db):
         {"name": "Funds", "volume": 3.0},
         {"name": "Other", "volume": 1.0},
     ]
+
+
+def test_today_quote_bars_fill_the_strip_until_the_official_bar(client, db):
+    days = _index_days(3)
+    today = days[-1] + timedelta(days=1)
+    db.add(_symbol("VNINDEX", typ="index"))
+    db.add(_symbol("VN30", typ="index"))
+    db.add(_symbol("AAA"))
+    for day in days:
+        db.add(_bar("VNINDEX", day, 100_000, volume=10))
+        db.add(_bar("VN30", day, 130_000, volume=10))
+        db.add(_bar("AAA", day, 10, volume=4))
+    db.add(_bar("VNINDEX", today, 101_000, volume=20, source="quote"))
+    db.add(_bar("VN30", today, 131_300, volume=20, source="quote"))
+    db.add(_bar("AAA", today, 12, volume=8, source="quote"))
+    db.commit()
+
+    body = client.get("/api/market/summary").json()
+    assert body["as_of"] == today.isoformat()
+    assert body["index"]["close"] == 1010.00
+    assert body["index"]["change"] == 10.00
+    assert body["vn30"]["close"] == 1313.00
+    assert body["vn30"]["change"] == 13.00
+    assert body["days"][-1] == {"date": today.isoformat(), "up": 1, "down": 0, "flat": 0, "value": 0}
+    assert body["industry_sessions"] == 4
+    assert body["industries"] == [{"name": "Other", "volume": round((4 + 4 + 4 + 8) / 4, 2)}]
 
 
 def test_vn30_change_is_the_same_session_as_the_index(client, db):

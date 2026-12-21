@@ -1,4 +1,8 @@
-"""HOSE breadth and turnover for the pinned strip, on VNINDEX session dates only."""
+"""HOSE breadth and turnover for the pinned strip, on VNINDEX session dates only.
+
+A session date is a VNINDEX bar from the official DNSE history or from today's
+quote candle. Stock and ETF bars on those dates use the same two sources.
+"""
 
 from datetime import date, datetime
 
@@ -10,7 +14,7 @@ from app.schemas import MarketDayOut, MarketIndexOut, MarketIndustryOut, MarketS
 
 INDEX = "VNINDEX"
 VN30 = "VN30"
-SOURCE = "dnse"
+SOURCES = ("dnse", "quote")
 HOSE_TYPES = ("stock", "etf")
 INDUSTRY_SESSIONS = 7
 OTHER = "Other"
@@ -31,7 +35,7 @@ def _as_date(value: object) -> date:
 def _calendar(db: Session, sessions: int) -> list[tuple[date, int]]:
     rows = db.execute(
         select(DailyBar.date, DailyBar.close)
-        .where(DailyBar.ticker == INDEX, DailyBar.source == SOURCE)
+        .where(DailyBar.ticker == INDEX, DailyBar.source.in_(SOURCES))
         .order_by(DailyBar.date.desc())
         .limit(sessions + 1)
     ).all()
@@ -62,7 +66,7 @@ def _index_series(db: Session, ticker: str, days: list[date], previous: date | N
     rows = db.execute(
         select(DailyBar.date, DailyBar.close).where(
             DailyBar.ticker == ticker,
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             DailyBar.date.in_(wanted),
         )
     ).all()
@@ -104,7 +108,7 @@ def _session_rows(db: Session, pairs: list[tuple[date, date | None]], dates: lis
         .join(days, literal(True))
         .join(DailyBar, and_(DailyBar.ticker == Symbol.ticker, DailyBar.date == days.c.d))
         .where(
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             Symbol.board == "HOSE",
             Symbol.type.in_(HOSE_TYPES),
         )
@@ -157,7 +161,7 @@ def _volume_by_ticker(db: Session, dates: list[date]) -> dict[str, int]:
         .join(days, literal(True))
         .join(DailyBar, and_(DailyBar.ticker == Symbol.ticker, DailyBar.date == days.c.d))
         .where(
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             Symbol.board == "HOSE",
             Symbol.type.in_(HOSE_TYPES),
         )
