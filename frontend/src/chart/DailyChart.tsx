@@ -85,6 +85,7 @@ export function DailyChart({
   refPrice,
   ceiling,
   floor,
+  compact = false,
 }: {
   ticker: string;
   bars: Bar[];
@@ -103,6 +104,7 @@ export function DailyChart({
   refPrice?: number | null;
   ceiling?: number | null;
   floor?: number | null;
+  compact?: boolean;
 }) {
   const view = useMemo(() => {
     const colors: ChartColors = {
@@ -141,7 +143,7 @@ export function DailyChart({
 
   return (
     <div className="chart-stack" data-ticker={ticker}>
-      <div className="tool-row">
+      {compact ? null : <div className="tool-row">
         {tools.map((item) => (
           <IconButton key={item.id} label={item.label} active={tool === item.id} onClick={() => onTool(item.id)}>
             <ToolGlyph name={item.id} />
@@ -173,7 +175,7 @@ export function DailyChart({
           </Select>
         </span>
         <IndicatorPicker value={indicatorIds} onChange={onIndicator} />
-      </div>
+      </div>}
       {bar ? (
         <div className="ohlc">
           <span>{bar.date}</span>

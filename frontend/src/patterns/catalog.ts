@@ -32,6 +32,10 @@ export type PatternGuide = {
   rank: number;
   scan: boolean;
   schematic: PatternSchematic;
+  /** Lesson copy. Filled for the education page. */
+  meaning?: string;
+  trend?: string;
+  when?: string;
 };
 
 /** Detectors that exist. A listed pattern with no detector keeps Scan disabled. */
@@ -76,6 +80,12 @@ export const PATTERN_GUIDE: PatternGuide[] = [
     shape: "Two lows at nearly the same price, with a rally between them.",
     reading:
       "The neckline is the peak between the two lows. Forming means both lows are in place and price has not closed through that peak. A close through the neckline means the bar finished above it.",
+    meaning:
+      "A double bottom is a W. Price falls to a low, rallies, then comes back to about the same low and holds. The peak between those two lows is the neckline.",
+    trend:
+      "It follows a decline. It is a reversal: the drop has stalled, and a close above the neckline is the sign that an uptrend may be starting. While the second low is still in place and price is under the neckline, it has not called that turn.",
+    when:
+      "Use it after a clear drop, when the two lows sit close in price and the bounce between them is visible. Treat it as confirmed only after a close through the neckline. A second low that breaks well below the first is not this pattern. This app matches the two lows within 3%.",
     schematic: {
       path: [
         { x: 0, y: 42 },
@@ -737,12 +747,6 @@ export function writeFavoriteIds(ids: string[]): void {
   }
 }
 
-export function filterPatterns(rows: PatternGuide[], query: string): PatternGuide[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return rows;
-  return rows.filter((row) => `${row.name}\n${row.shape}\n${row.reading}`.toLowerCase().includes(q));
-}
-
 export function orderPatterns(rows: PatternGuide[], favoriteIds: readonly string[]): PatternGuide[] {
   const favorites = new Set(favoriteIds);
   return [...rows].sort((a, b) => {
@@ -753,8 +757,14 @@ export function orderPatterns(rows: PatternGuide[], favoriteIds: readonly string
   });
 }
 
-export function visiblePatterns(query: string, favoriteIds: readonly string[]): PatternGuide[] {
-  return orderPatterns(filterPatterns(PATTERN_GUIDE, query), favoriteIds);
+export function visiblePatterns(
+  query: string,
+  favoriteIds: readonly string[],
+  textOf: (row: PatternGuide) => string = (row) => `${row.name}\n${row.shape}\n${row.reading}`,
+): PatternGuide[] {
+  const q = query.trim().toLowerCase();
+  const rows = q ? PATTERN_GUIDE.filter((row) => textOf(row).toLowerCase().includes(q)) : PATTERN_GUIDE;
+  return orderPatterns(rows, favoriteIds);
 }
 
 /** Same catalog as the Patterns page, in teaching-rank order, for the scan filters. */

@@ -231,6 +231,30 @@ export type PaperAccount = {
   fills: PaperFill[];
 };
 
+export type PatternExample = {
+  ticker: string;
+  name: string;
+  score: number;
+  state: string;
+  window_start: string;
+  window_end: string;
+  swings: {
+    pattern?: string;
+    points?: { role?: string; date: string; price: number }[];
+    neckline?: { date: string; price: number }[];
+    confirmed_on?: string;
+  };
+  volume_avg: number | null;
+  chart_from: string;
+  chart_to: string;
+};
+
+export type PatternLesson = {
+  pattern: string;
+  examples: PatternExample[];
+  video: { video_id: string; title: string; channel: string } | null;
+};
+
 export type NamedScan = {
   as_of: string | null;
   patterns: string[];
@@ -282,6 +306,7 @@ export const api = {
   namedMatchList: (query: string, init?: RequestInit) => req<NamedScan>(`/api/named-scans${query}`, init),
   runNamedScan: (body: { patterns: string[]; scope: "all" | "subset"; tickers?: string[] }) =>
     req<NamedScan>("/api/named-scans", { method: "POST", body: JSON.stringify(body) }),
+  patternLesson: (pattern: string, init?: RequestInit) => req<PatternLesson>(`/api/pattern-lessons/${encodeURIComponent(pattern)}`, init),
   namedPatterns: (ticker: string, init?: RequestInit) =>
     req<NamedCheck>(`/api/symbols/${encodeURIComponent(ticker)}/named-patterns`, init),
   scanNamedPatterns: (ticker: string, patterns: string[]) =>

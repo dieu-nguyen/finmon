@@ -9,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Index,
     String,
     Text,
     UniqueConstraint,
@@ -180,6 +181,54 @@ class ScanHit(Base):
     window_end: Mapped[date] = mapped_column(Date)
     swings: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     state: Mapped[str | None] = mapped_column(String(16), nullable=True)
+
+
+class PatternHistoryRun(Base):
+    """One-time walk of stored bars for pattern education examples. Separate from scan_run."""
+
+    __tablename__ = "pattern_history_run"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    pattern: Mapped[str] = mapped_column(String(64), index=True)
+    started_at: Mapped[datetime] = mapped_column(DateTime)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    status: Mapped[str] = mapped_column(String(16))
+    hit_count: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class PatternHistoryHit(Base):
+    """A past named-pattern match kept for the education page. Not a live scan hit."""
+
+    __tablename__ = "pattern_history_hit"
+    __table_args__ = (
+        UniqueConstraint("pattern", "ticker", "shape_key", name="uq_pattern_history_shape"),
+        Index("ix_pattern_history_hit_picked", "pattern", "is_picked"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(ForeignKey("pattern_history_run.id"), index=True)
+    pattern: Mapped[str] = mapped_column(String(64), index=True)
+    ticker: Mapped[str] = mapped_column(String(32), index=True)
+    score: Mapped[float] = mapped_column(Float)
+    state: Mapped[str] = mapped_column(String(16))
+    window_start: Mapped[date] = mapped_column(Date)
+    window_end: Mapped[date] = mapped_column(Date)
+    swings: Mapped[dict] = mapped_column(JSON)
+    shape_key: Mapped[str] = mapped_column(String(255))
+    volume_avg: Mapped[float | None] = mapped_column(Float, nullable=True)
+    sessions_after: Mapped[int] = mapped_column(Integer, default=0)
+    is_picked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class PatternVideo(Base):
+    """One chosen YouTube lesson per pattern. Filled once, then read by the education page."""
+
+    __tablename__ = "pattern_video"
+
+    pattern: Mapped[str] = mapped_column(String(64), primary_key=True)
+    video_id: Mapped[str] = mapped_column(String(32))
+    title: Mapped[str] = mapped_column(String(255))
+    channel: Mapped[str] = mapped_column(String(128), default="")
 
 
 class BarSync(Base):
