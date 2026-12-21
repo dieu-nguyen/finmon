@@ -272,4 +272,16 @@ export const PATTERN_VI: Record<string, PatternVi> = {
     when:
       "Dùng khi cả hai đường cùng giảm và gần song song. Khi hai đường hội tụ, mẫu đó là nêm giảm. Ứng dụng này coi đóng cửa thủng đường dưới là đã xác nhận.",
   },
+  volatility_contraction: {
+    name: "Thu hẹp biến động",
+    shape: "Một nhịp tăng vào vùng nền, rồi ba nhịp chỉnh. Mỗi nhịp chỉnh nông hơn nhịp trước.",
+    reading:
+      "Điểm pivot là đỉnh của nhịp chỉnh cuối. Đang hình thành nghĩa là các nhịp chỉnh đã có và giá chưa đóng cửa vượt đỉnh đó. Đóng cửa vượt pivot nghĩa là nến đã kết thúc phía trên đỉnh đó.",
+    meaning:
+      "Thu hẹp biến động là một nhịp tăng vào vùng nền, rồi ba hoặc bốn nhịp chỉnh. Mỗi nhịp chỉnh nông hơn nhịp trước, đỉnh thấp dần và đáy cao dần. Pivot là đỉnh của nhịp chỉnh cuối.",
+    trend:
+      "Mẫu này đi sau một nhịp tăng. Đây là mẫu tiếp diễn: biên độ hẹp dần trong khi giá giữ đáy cao hơn. Đóng cửa vượt pivot là dấu hiệu nhịp tăng có thể kéo dài. Khi giá vẫn dưới đỉnh đó, lần thu hẹp chưa kết thúc.",
+    when:
+      "Dùng sau một nhịp tăng ít nhất 8% vào vùng nền, khi nhịp chỉnh đầu sâu 10–40%, mỗi nhịp sau sâu tối đa 75% nhịp trước, và nhịp cuối sâu tối đa 12%. Chuỗi cần ít nhất 15 phiên. Chỉ coi là xác nhận sau khi giá đóng cửa vượt đỉnh cuối.",
+  },
 };

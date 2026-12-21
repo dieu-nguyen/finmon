@@ -181,4 +181,12 @@ export const PATTERN_LESSONS: Record<string, PatternLessonText> = {
     when:
       "Use it when both lines fall and stay roughly parallel. When the lines converge, the shape is a falling wedge instead. This app treats a close through the lower line as confirmed.",
   },
+  volatility_contraction: {
+    meaning:
+      "A volatility contraction is a rise into a base, then three or four pullbacks. Each pullback is shallower than the one before, the highs step down, and the lows step up. The pivot is the high of the last pullback.",
+    trend:
+      "It follows a rise. It is a continuation: the swings get tighter while price holds a higher low. A close through the pivot is the sign that the rise may continue. While price is still under that high, the contraction has not finished.",
+    when:
+      "Use it after a rise of at least 8% into the base, when the first pullback is 10–40% deep, each later pullback is at most 75% as deep as the one before, and the last is at most 12%. The series needs at least 15 sessions. Treat it as confirmed only after a close through the last high.",
+  },
 };

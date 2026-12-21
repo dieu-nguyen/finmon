@@ -26,6 +26,7 @@ const IMPLEMENTED = [
   "broadening",
   "ascending_channel",
   "descending_channel",
+  "volatility_contraction",
 ] as const;
 import { Patterns } from "./Patterns";
 
@@ -55,7 +56,7 @@ describe("Patterns catalog", () => {
     localStorage.clear();
   });
 
-  it("lists all 22 patterns and enables Scan for each of them", () => {
+  it("lists all 23 patterns and enables Scan for each of them", () => {
     renderPage();
     expect(PATTERN_GUIDE.map((pattern) => pattern.id).sort()).toEqual([...IMPLEMENTED].sort());
     for (const id of IMPLEMENTED) {

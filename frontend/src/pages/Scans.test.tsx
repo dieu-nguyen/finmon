@@ -49,6 +49,7 @@ const IMPLEMENTED = [
   "broadening",
   "ascending_channel",
   "descending_channel",
+  "volatility_contraction",
 ] as const;
 import { Scans } from "./Scans";
 
@@ -217,7 +218,7 @@ describe("Scans named patterns", () => {
     expect(screen.queryByText("Loading")).not.toBeInTheDocument();
   });
 
-  it("lists all 22 patterns as selectable and clears back to the full menu", async () => {
+  it("lists all 23 patterns as selectable and clears back to the full menu", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: RequestInfo) => {

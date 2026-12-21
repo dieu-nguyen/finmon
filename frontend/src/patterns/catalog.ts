@@ -9,7 +9,8 @@
  * bear flag 76, bull pennant 74, ascending triangle 72, bear pennant 70,
  * descending triangle 68, symmetrical triangle 64, cup and handle 58,
  * rectangle 54, rounding bottom 50, rounding top 48, falling wedge 46,
- * rising wedge 42, broadening 40, ascending channel 36, descending channel 32.
+ * rising wedge 42, broadening 40, ascending channel 36, descending channel 32,
+ * volatility contraction 28.
  */
 export type Point = { x: number; y: number };
 
@@ -62,6 +63,7 @@ export const BUILT_SCAN_IDS = [
   "broadening",
   "ascending_channel",
   "descending_channel",
+  "volatility_contraction",
 ] as const;
 
 const SCAN_IDS = new Set<string>(BUILT_SCAN_IDS);
@@ -720,6 +722,32 @@ export const PATTERN_GUIDE: PatternGuide[] = [
           { x: 18, y: 54 },
           { x: 54, y: 40 },
           { x: 90, y: 26 },
+        ],
+      ],
+    },
+  }),
+  guide({
+    id: "volatility_contraction",
+    name: "Volatility contraction",
+    rank: 28,
+    shape: "A rise into a base, then three pullbacks. Each pullback is shallower than the one before.",
+    reading:
+      "The pivot is the high of the last pullback. Forming means the pullbacks are in place and price has not closed through that high. A close through the pivot means the bar finished above it.",
+    schematic: {
+      path: [
+        { x: 0, y: 18 },
+        { x: 18, y: 84 },
+        { x: 36, y: 40 },
+        { x: 52, y: 72 },
+        { x: 66, y: 56 },
+        { x: 78, y: 68 },
+        { x: 88, y: 62 },
+        { x: 100, y: 94 },
+      ],
+      guides: [
+        [
+          { x: 78, y: 68 },
+          { x: 96, y: 68 },
         ],
       ],
     },
