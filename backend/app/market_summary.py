@@ -1,4 +1,8 @@
-"""HOSE breadth and turnover for the pinned strip, on VNINDEX session dates only."""
+"""HOSE breadth and turnover for the pinned strip, on VNINDEX session dates only.
+
+A session date is a VNINDEX bar from the official DNSE history or from today's
+quote candle. Stock and ETF bars on those dates use the same two sources.
+"""
 
 from datetime import date, datetime
 
@@ -10,7 +14,7 @@ from app.schemas import MarketDayOut, MarketIndexOut, MarketIndustryOut, MarketS
 
 INDEX = "VNINDEX"
 VN30 = "VN30"
-SOURCE = "dnse"
+SOURCES = ("dnse", "quote")
 HOSE_TYPES = ("stock", "etf")
 INDUSTRY_SESSIONS = 7
 OTHER = "Other"
@@ -28,10 +32,17 @@ def _as_date(value: object) -> date:
     return date.fromisoformat(str(value)[:10])
 
 
+def _latest_stored_bar(db: Session) -> date | None:
+    """Newest daily_bar date. Group by ticker so the (ticker, date) index can answer it."""
+    newest = select(func.max(DailyBar.date).label("last_date")).group_by(DailyBar.ticker).subquery()
+    value = db.scalar(select(func.max(newest.c.last_date)))
+    return None if value is None else _as_date(value)
+
+
 def _calendar(db: Session, sessions: int) -> list[tuple[date, int]]:
     rows = db.execute(
         select(DailyBar.date, DailyBar.close)
-        .where(DailyBar.ticker == INDEX, DailyBar.source == SOURCE)
+        .where(DailyBar.ticker == INDEX, DailyBar.source.in_(SOURCES))
         .order_by(DailyBar.date.desc())
         .limit(sessions + 1)
     ).all()
@@ -62,7 +73,7 @@ def _index_series(db: Session, ticker: str, days: list[date], previous: date | N
     rows = db.execute(
         select(DailyBar.date, DailyBar.close).where(
             DailyBar.ticker == ticker,
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             DailyBar.date.in_(wanted),
         )
     ).all()
@@ -104,7 +115,7 @@ def _session_rows(db: Session, pairs: list[tuple[date, date | None]], dates: lis
         .join(days, literal(True))
         .join(DailyBar, and_(DailyBar.ticker == Symbol.ticker, DailyBar.date == days.c.d))
         .where(
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             Symbol.board == "HOSE",
             Symbol.type.in_(HOSE_TYPES),
         )
@@ -157,7 +168,7 @@ def _volume_by_ticker(db: Session, dates: list[date]) -> dict[str, int]:
         .join(days, literal(True))
         .join(DailyBar, and_(DailyBar.ticker == Symbol.ticker, DailyBar.date == days.c.d))
         .where(
-            DailyBar.source == SOURCE,
+            DailyBar.source.in_(SOURCES),
             Symbol.board == "HOSE",
             Symbol.type.in_(HOSE_TYPES),
         )
@@ -188,8 +199,9 @@ def _industries(db: Session, dates: list[date]) -> list[MarketIndustryOut]:
 def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
     calendar = _calendar(db, sessions)
     window, prior = _window(calendar, sessions)
+    stored = _latest_stored_bar(db)
     if not window:
-        return MarketSummaryOut(sessions=sessions, as_of=None, index=MarketIndexOut(), days=[])
+        return MarketSummaryOut(sessions=sessions, as_of=stored, index=MarketIndexOut(), days=[])
 
     pairs: list[tuple[date, date | None]] = []
     previous = prior[0] if prior else None
@@ -211,7 +223,7 @@ def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
         days.append(MarketDayOut(date=day, up=up, down=down, flat=flat, value=value))
     return MarketSummaryOut(
         sessions=sessions,
-        as_of=last_day,
+        as_of=stored or last_day,
         index=MarketIndexOut(
             close=_points(last),
             change=change,

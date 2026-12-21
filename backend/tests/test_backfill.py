@@ -388,6 +388,85 @@ def test_quote_poll_updates_indexes_pins_then_the_rest(db):
     assert db.get(QuoteSnapshot, "BOND") is None
 
 
+def test_index_retries_until_today_bar_arrives(db):
+    today = datetime.now(ICT).date()
+    db.add(Symbol(ticker="VNINDEX", name="VNINDEX", board="HOSE", type="index", listed=True))
+    db.commit()
+    calls = {"n": 0}
+
+    class Client:
+        def configured(self):
+            return True
+
+        def ohlc(self, symbol, from_ts, to_ts, market_type="stock", resolution="1D"):
+            calls["n"] += 1
+            from app.clients.dnse import OhlcvBar
+
+            if calls["n"] < 3:
+                return []
+            return [OhlcvBar(ticker=symbol, date=today, open=100, high=110, low=90, close=105, volume=50_000)]
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True, retry_wait_s=0)
+    assert calls["n"] == 3
+    index = db.scalar(select(DailyBar).where(DailyBar.ticker == "VNINDEX", DailyBar.date == today))
+    assert index.close == 105
+    mark = db.scalar(select(IngestWatermark).where(IngestWatermark.job == "quotes"))
+    assert mark.message == ""
+
+
+def test_failed_ticker_is_retried_at_the_end(db):
+    db.add(Symbol(ticker="VCB", name="Vietcombank", board="HOSE", type="stock", listed=True))
+    db.add(Symbol(ticker="ACB", name="ACB", board="HNX", type="stock", listed=True))
+    db.add(WatchlistItem(ticker="VCB", position=0))
+    db.add(WatchlistItem(ticker="ACB", position=1))
+    db.commit()
+    calls = {"ACB": 0}
+
+    class Client:
+        def configured(self):
+            return True
+
+        def latest_quote(self, symbol, board_id=None):
+            from app.clients.dnse import Quote
+
+            if symbol == "ACB":
+                calls["ACB"] += 1
+                if calls["ACB"] == 1:
+                    raise RuntimeError("acb down")
+            return Quote(ticker=symbol, last=99_000, time=datetime.now(ICT), board="G1")
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True, retry_wait_s=0)
+    assert calls["ACB"] == 2
+    assert db.get(QuoteSnapshot, "ACB").last == 99_000
+    mark = db.scalar(select(IngestWatermark).where(IngestWatermark.job == "quotes"))
+    assert mark.message == ""
+
+
+def test_unresolved_host_stops_the_quote_pass(db):
+    db.add(Symbol(ticker="VNINDEX", name="VNINDEX", board="HOSE", type="index", listed=True))
+    db.add(Symbol(ticker="VCB", name="Vietcombank", board="HOSE", type="stock", listed=True))
+    db.commit()
+    seen: list[str] = []
+
+    class Client:
+        def configured(self):
+            return True
+
+        def ohlc(self, symbol, from_ts, to_ts, market_type="stock", resolution="1D"):
+            seen.append(symbol)
+            raise RuntimeError("ConnectError: [Errno 8] nodename nor servname provided, or not known")
+
+        def latest_quote(self, symbol, board_id=None):
+            seen.append(symbol)
+            raise AssertionError("stock call should not run")
+
+    ingest_watchlist_quotes(db, _settings(), Client(), force=True, retry_wait_s=0)
+    assert seen == ["VNINDEX"]
+    mark = db.scalar(select(IngestWatermark).where(IngestWatermark.job == "quotes"))
+    assert "host could not be resolved" in mark.message
+    assert db.get(QuoteSnapshot, "VCB") is None
+
+
 def test_duplicate_date_in_one_chunk_keeps_last_bar(db):
     day = date(2026, 9, 28)
     feed = Feed(["VCB"])

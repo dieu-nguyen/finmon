@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
 
@@ -17,6 +18,13 @@ ICT = ZoneInfo("Asia/Ho_Chi_Minh")
 QUOTE_FIRST = ("VNINDEX", "VN30")
 SKIP_TYPES = frozenset({"bond", "futures"})
 SKIP_BOARDS = frozenset({"HCX", "DVX"})
+INDEX_ATTEMPTS = 3
+RETRY_WAIT_S = 2.0
+_OFFLINE_MARKERS = (
+    "nodename nor servname",
+    "name or service not known",
+    "temporary failure in name resolution",
+)
 
 
 def write_watermark(db: Session, job: str, status: str, message: str = "", *, source: str = "dnse") -> None:
@@ -139,6 +147,38 @@ def _index_bar(client: DnseClient, ticker: str, day: date) -> OhlcvBar | None:
     return matched[-1] if matched else None
 
 
+def _offline(exc: BaseException) -> bool:
+    text = f"{type(exc).__name__}: {exc}".lower()
+    return any(marker in text for marker in _OFFLINE_MARKERS)
+
+
+def _index_bar_with_retry(
+    client: DnseClient,
+    ticker: str,
+    day: date,
+    *,
+    attempts: int,
+    wait_s: float,
+) -> OhlcvBar:
+    """Retry a missing or failed index bar. A name-resolution failure is raised at once."""
+    last_exc: Exception | None = None
+    for attempt in range(attempts):
+        try:
+            bar = _index_bar(client, ticker, day)
+        except Exception as exc:
+            if _offline(exc):
+                raise
+            last_exc = exc
+            bar = None
+        if bar is not None and bar.close > 0:
+            return bar
+        if attempt + 1 < attempts and wait_s > 0:
+            time.sleep(wait_s)
+    if last_exc is not None:
+        raise last_exc
+    raise RuntimeError(f"{ticker} no bar for {day.isoformat()}")
+
+
 def _save_snapshot(
     db: Session,
     ticker: str,
@@ -193,6 +233,7 @@ def ingest_watchlist_quotes(
     client: DnseClient | None = None,
     *,
     force: bool = False,
+    retry_wait_s: float = RETRY_WAIT_S,
 ) -> None:
     if client is None:
         client = DnseClient(settings)
@@ -212,46 +253,74 @@ def ingest_watchlist_quotes(
         db.rollback()
         write_watermark(db, "quotes", "error", message[:500])
         return
-    failed: list[str] = []
+    today = now.date()
+
+    def apply_one(sym: Symbol, *, index_attempts: int) -> None:
+        if sym.type == "index":
+            bar = _index_bar_with_retry(
+                client,
+                sym.ticker,
+                today,
+                attempts=index_attempts,
+                wait_s=retry_wait_s,
+            )
+            _save_snapshot(db, sym.ticker, bar.close, None, None, None)
+            apply_quote_candle(
+                db,
+                sym.ticker,
+                bar.close,
+                today,
+                volume=bar.volume,
+                open_=bar.open,
+                high=bar.high,
+                low=bar.low,
+            )
+        else:
+            quote = client.latest_quote(sym.ticker, board_id=sym.board or None)
+            traded_today = quote.time is not None and quote.time.date() == today and quote.last > 0
+            if traded_today:
+                last = quote.last
+                volume = quote.volume if quote.volume is not None else 0
+                open_, high, low = quote.open, quote.high, quote.low
+            else:
+                prev = previous_bar(db, sym.ticker, today)
+                if prev is None or prev.close <= 0:
+                    return
+                last = prev.close
+                volume = 0
+                open_ = high = low = prev.close
+            _save_last(db, sym.ticker, last)
+            apply_quote_candle(db, sym.ticker, last, today, volume=volume, open_=open_, high=high, low=low)
+        db.commit()
+
+    failed: list[tuple[Symbol, str]] = []
+    stopped = ""
     for sym in targets:
         try:
-            if sym.type == "index":
-                bar = _index_bar(client, sym.ticker, now.date())
-                if bar is None or bar.close <= 0:
-                    continue
-                _save_snapshot(db, sym.ticker, bar.close, None, None, None)
-                apply_quote_candle(
-                    db,
-                    sym.ticker,
-                    bar.close,
-                    now.date(),
-                    volume=bar.volume,
-                    open_=bar.open,
-                    high=bar.high,
-                    low=bar.low,
-                )
-            else:
-                quote = client.latest_quote(sym.ticker, board_id=sym.board or None)
-                today = now.date()
-                traded_today = quote.time is not None and quote.time.date() == today and quote.last > 0
-                if traded_today:
-                    last = quote.last
-                    volume = quote.volume if quote.volume is not None else 0
-                    open_, high, low = quote.open, quote.high, quote.low
-                else:
-                    prev = previous_bar(db, sym.ticker, today)
-                    if prev is None or prev.close <= 0:
-                        continue
-                    last = prev.close
-                    volume = 0
-                    open_ = high = low = prev.close
-                _save_last(db, sym.ticker, last)
-                apply_quote_candle(db, sym.ticker, last, today, volume=volume, open_=open_, high=high, low=low)
-            db.commit()
+            apply_one(sym, index_attempts=INDEX_ATTEMPTS if sym.type == "index" else 1)
         except Exception as exc:
             message = f"{type(exc).__name__}: {exc}"
             report(log, "quote poll ticker=%s outcome=error error=%s", sym.ticker, message)
             db.rollback()
-            failed.append(f"{sym.ticker} {message}")
-    note = "; ".join(failed)[:500]
-    write_watermark(db, "quotes", "ok", note)
+            failed.append((sym, message))
+            if _offline(exc):
+                stopped = "host could not be resolved"
+                break
+    if not stopped:
+        still_failed: list[tuple[Symbol, str]] = []
+        for sym, _message in failed:
+            try:
+                apply_one(sym, index_attempts=1)
+            except Exception as exc:
+                message = f"{type(exc).__name__}: {exc}"
+                report(log, "quote poll retry ticker=%s outcome=error error=%s", sym.ticker, message)
+                db.rollback()
+                still_failed.append((sym, message))
+                if _offline(exc):
+                    stopped = "host could not be resolved"
+                    break
+        failed = still_failed
+    notes = [f"{sym.ticker} {message}" for sym, message in failed]
+    if stopped:
+        notes.append(stopped)
+    write_watermark(db, "quotes", "ok", "; ".join(notes)[:500])
