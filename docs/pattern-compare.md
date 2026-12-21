@@ -121,6 +121,7 @@ Same kind. Same swing, freshness, floor, and cap. Decision: `docs/adr/0009-named
 | Broadening | `broadening` | Highs rise and lows fall, and the gap widens to at least 125% of the start. Confirmed: a close outside either line. |
 | Ascending channel | `ascending_channel` | Highs and lows both rise, and the gap stays between 80% and 125% of the start. Confirmed: a close above the upper line. |
 | Descending channel | `descending_channel` | Highs and lows both fall, parallel in that same band. Confirmed: a close below the lower line. |
+| Volatility contraction | `volatility_contraction` | A rise of at least 8% into the base, then 3 or 4 pullbacks. The first is 10–40% deep. Each later pullback is at most 75% as deep, and the last is at most 12%. Highs step down and lows step up. The series spans at least 15 sessions. Confirmed: a close above the last pullback high. |
 
 `CUP_LOOKBACK` is 180 sessions. That is the only lookback longer than 90. `CUP_MIN_SPAN` is 90: the left lip and the right lip are at least 90 sessions apart. A cup drawn inside the standard 90 does not match. When the selected patterns include cup and handle, the run loads up to 180 sessions. Every other pattern still scores the last 90 of that load. A name with fewer than 180 sessions stays eligible for the other patterns and is not a cup hit.
 
@@ -147,6 +148,8 @@ The two bottoms, two tops, or two shoulders must sit within 3% of each other. Th
 The head must clear the higher shoulder by at least 3%. Inverse head and shoulders: the head must sit at least 3% below the lower shoulder. The head component is 0 at that 3% minimum and 1 when the head clears the shoulder by 6% or more. A smaller head is not a match.
 
 Double top and double bottom use the pair component. Head and shoulders and the inverse use the average of the pair component and the head component. The score runs from 0 to 1. A perfect pair and a clear head score 1. The floor is 0.70. Below that, no hit. A double top or double bottom clears the floor when the gap is at most 0.9% of the higher price. Equal shoulders clear it when the head is at least 4.2% beyond the shoulder used for prominence.
+
+Volatility contraction scores each step from one pullback to the next. A step that is exactly 75% as deep scores 0.70. A step that is half as deep, or tighter, scores 1. The pattern score is the average of those steps.
 
 The market scan keeps at most 20 hits for each selected pattern, highest score first. An equal score keeps the ticker that sorts first. The one-ticker check returns each selected pattern that clears 0.70, and at most one hit per pattern: the best current one. An equal score on that ticker keeps the later last swing. Patterns you did not select are not scored.
 

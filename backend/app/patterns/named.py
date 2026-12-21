@@ -46,6 +46,13 @@ HANDLE_DEPTH_MAX = 0.50
 ROUND_DEPTH_MIN = 0.12
 ROUND_NEAR = 0.35
 ROUND_NEAR_BARS = 8
+# Volatility contraction. The first pullback is this deep, each later one is at most VCP_TIGHTER of the one before, and the last one is at most VCP_LAST_MAX.
+VCP_FIRST_MIN = 0.10
+VCP_FIRST_MAX = 0.40
+VCP_TIGHTER = 0.75
+VCP_LAST_MAX = 0.12
+VCP_ADVANCE_MIN = 0.08
+VCP_MIN_SPAN = 15
 SCORE_FLOOR = 0.70
 HIT_CAP = 20
 
@@ -72,6 +79,7 @@ PATTERNS = (
     "broadening",
     "ascending_channel",
     "descending_channel",
+    "volatility_contraction",
 )
 
 PATTERN_LABELS = {
@@ -97,6 +105,7 @@ PATTERN_LABELS = {
     "broadening": "Broadening",
     "ascending_channel": "Ascending channel",
     "descending_channel": "Descending channel",
+    "volatility_contraction": "Volatility contraction",
 }
 
 

@@ -25,7 +25,14 @@ from app.patterns.named import (
     ROUND_DEPTH_MIN,
     ROUND_NEAR,
     ROUND_NEAR_BARS,
+    SCORE_FLOOR,
     SWING_BARS,
+    VCP_ADVANCE_MIN,
+    VCP_FIRST_MAX,
+    VCP_FIRST_MIN,
+    VCP_LAST_MAX,
+    VCP_MIN_SPAN,
+    VCP_TIGHTER,
     NamedHit,
     Swing,
     _cross_level,
@@ -616,6 +623,105 @@ def _cup_and_handle(window: Window, swings: list[Swing]) -> list[NamedHit]:
     return found
 
 
+def _depth(high: Swing, low: Swing) -> float | None:
+    if high.price <= 0 or low.price >= high.price:
+        return None
+    return (high.price - low.price) / high.price
+
+
+def _contraction_pairs(swings: list[Swing]) -> list[tuple[Swing, Swing]]:
+    alt = _alternating(swings)
+    pairs: list[tuple[Swing, Swing]] = []
+    index = 0
+    while index < len(alt) - 1:
+        high, low = alt[index], alt[index + 1]
+        if high.kind == "high" and low.kind == "low" and high.price > low.price:
+            pairs.append((high, low))
+            index += 2
+            continue
+        index += 1
+    return pairs
+
+
+def _shrink_score(previous: float, current: float) -> float | None:
+    if previous <= 0 or current <= 0 or current > previous * VCP_TIGHTER:
+        return None
+    shrink = 1.0 - current / previous
+    if shrink >= 0.50:
+        return 1.0
+    floor_shrink = 1.0 - VCP_TIGHTER
+    span = 0.50 - floor_shrink
+    raw = SCORE_FLOOR + (shrink - floor_shrink) / span * (1.0 - SCORE_FLOOR)
+    return min(1.0, max(SCORE_FLOOR, raw))
+
+
+def _prior_floor(window: Window, swings: list[Swing], first: Swing) -> float | None:
+    earlier = [swing.price for swing in swings if swing.kind == "low" and swing.index < first.index]
+    if earlier:
+        return min(earlier)
+    if first.index <= 0:
+        return None
+    return min(window.lows[: first.index])
+
+
+def _vcp_group(window: Window, swings: list[Swing], pairs: list[tuple[Swing, Swing]]) -> NamedHit | None:
+    highs = [high for high, _low in pairs]
+    lows = [low for _high, low in pairs]
+    depths = [_depth(high, low) for high, low in pairs]
+    if any(depth is None for depth in depths):
+        return None
+    sized = [depth for depth in depths if depth is not None]
+    if not VCP_FIRST_MIN <= sized[0] <= VCP_FIRST_MAX or sized[-1] > VCP_LAST_MAX:
+        return None
+    if any(later.price >= earlier.price for earlier, later in zip(highs, highs[1:])):
+        return None
+    if any(later.price <= earlier.price for earlier, later in zip(lows, lows[1:])):
+        return None
+    if lows[-1].index - highs[0].index < VCP_MIN_SPAN:
+        return None
+    steps = [_shrink_score(sized[i], sized[i + 1]) for i in range(len(sized) - 1)]
+    if any(step is None for step in steps):
+        return None
+    prior = _prior_floor(window, swings, highs[0])
+    if prior is None or prior <= 0 or (highs[0].price - prior) / prior < VCP_ADVANCE_MIN:
+        return None
+    last = lows[-1]
+    pivot = highs[-1].price
+    break_at = _cross_level(window.closes, last.index + 1, pivot, above=True)
+    state = _outcome(len(window.closes), last.index, break_at)
+    if state is None:
+        return None
+    group = tuple(swing for pair in pairs for swing in pair)
+    roles = [swing.kind for swing in group]
+    scored = [step for step in steps if step is not None]
+    return _hit(
+        "volatility_contraction",
+        sum(scored) / len(scored),
+        state,
+        window,
+        roles,
+        group,
+        _level(window, highs[-1], pivot),
+        last.index,
+    )
+
+
+def _volatility_contraction(window: Window, swings: list[Swing]) -> list[NamedHit]:
+    pairs = _contraction_pairs(swings)
+    found: list[NamedHit] = []
+    for count in (3, 4):
+        if len(pairs) < count:
+            continue
+        for start in range(len(pairs) - count + 1):
+            hit = _vcp_group(window, swings, pairs[start : start + count])
+            if hit is not None:
+                found.append(hit)
+    if not found:
+        return []
+    found.sort(key=lambda hit: (hit.last_index, len(hit.swings["points"]), hit.score))
+    return [found[-1]]
+
+
 def detect_structure(pattern: str, window: Window, swings: list[Swing]) -> list[NamedHit]:
     if pattern in _FOURS:
         return _four(window, swings, pattern, _FOURS[pattern])
@@ -637,4 +743,6 @@ def detect_structure(pattern: str, window: Window, swings: list[Swing]) -> list[
         return _rounding(window, swings, top=True)
     if pattern == "cup_and_handle":
         return _cup_and_handle(window, swings)
+    if pattern == "volatility_contraction":
+        return _volatility_contraction(window, swings)
     raise ValueError(pattern)
