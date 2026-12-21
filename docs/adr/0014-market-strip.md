@@ -15,7 +15,7 @@ Four cells of the same width. Foreign net is omitted.
 
 The fourth cell is an area chart of industry. Each area is one sector from the stored company cache (`profile.sector`). Its area is that sector's average daily trading volume over the last 7 VNINDEX sessions, or fewer when fewer sessions exist. Volume is `daily_bar.volume` for HOSE stocks and ETFs on those dates only, from either `source = dnse` or `source = quote`. A name with no sector is "Other". The headline is the largest sector and its share. The read does not call vnstock.
 
-Every cell shows the same 30 trading sessions. There is no switch. The sessions are the latest `VNINDEX` dates, not calendar days. A date counts when that index bar is official (`daily_bar.source = dnse`) or is today's forming candle (`daily_bar.source = quote`). The strip shows that latest session date. After the close, the backfill replaces the quote candle with the official bar, and the same date stays.
+Every cell shows the same 30 trading sessions. There is no switch. The sessions are the latest `VNINDEX` dates, not calendar days. A date counts when that index bar is official (`daily_bar.source = dnse`) or is today's forming candle (`daily_bar.source = quote`). The date beside the session state is the latest stored `daily_bar` date from either source. That date can be later than the latest VNINDEX session when today's stock candles are stored and the index bar is not. After the close, the backfill replaces the quote candle with the official bar, and the same date stays.
 
 VN-Index reads `daily_bar` for `ticker = VNINDEX`. `to_dong(..., is_index=True)` stores hundredths of a point, so the cell shows points (`close / 100`). The change is from the first close in the window to the latest close. The cell links to the existing symbol page.
 
@@ -27,4 +27,4 @@ The strip loads with the shell and does not block the page. A failed read leaves
 
 ## Consequences
 
-`GET /api/market/summary` is the only read. It always returns 30 sessions. A `sessions` query string is ignored. The query is the VNINDEX date list (limit 31 on `uq_daily_bar_ticker_date`), then one aggregate of HOSE stock and ETF bars on those dates, then one volume sum for the last 7 of those dates grouped by ticker, then the company cache for those tickers. Each bar lookup is an equality on `(ticker, date)`.
+`GET /api/market/summary` is the only read. It always returns 30 sessions. A `sessions` query string is ignored. The query is the VNINDEX date list (limit 31 on `uq_daily_bar_ticker_date`), then the latest stored bar date grouped by ticker on that same index, then one aggregate of HOSE stock and ETF bars on those dates, then one volume sum for the last 7 of those dates grouped by ticker, then the company cache for those tickers. Each bar lookup is an equality on `(ticker, date)`.

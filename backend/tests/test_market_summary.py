@@ -188,9 +188,10 @@ def test_summary_query_stays_on_the_session_dates(client, db, engine):
     assert resp.status_code == 200
     assert resp.json()["days"][-1]["value"] == sum(range(1, 41))
     assert statements
-    assert len(statements) <= 4
+    assert len(statements) <= 5
+    assert any("group by daily_bar.ticker" in statement for statement in statements)
     for statement in statements:
-        assert " limit " in statement or "date" in statement
+        assert " limit " in statement or "date" in statement or "group by daily_bar.ticker" in statement
 
 
 def test_industry_area_is_average_volume_of_the_last_seven_sessions(client, db):
@@ -224,6 +225,23 @@ def test_industry_area_is_average_volume_of_the_last_seven_sessions(client, db):
         {"name": "Funds", "volume": 3.0},
         {"name": "Other", "volume": 1.0},
     ]
+
+
+def test_last_stored_bar_follows_a_quote_candle_newer_than_vnindex(client, db):
+    days = _index_days(3)
+    today = days[-1] + timedelta(days=1)
+    db.add(_symbol("VNINDEX", typ="index"))
+    db.add(_symbol("AAA"))
+    for day in days:
+        db.add(_bar("VNINDEX", day, 100_000))
+        db.add(_bar("AAA", day, 10))
+    db.add(_bar("AAA", today, 12, source="quote"))
+    db.commit()
+
+    body = client.get("/api/market/summary").json()
+    assert body["as_of"] == today.isoformat()
+    assert body["days"][-1]["date"] == days[-1].isoformat()
+    assert body["index"]["close"] == 1000.00
 
 
 def test_today_quote_bars_fill_the_strip_until_the_official_bar(client, db):

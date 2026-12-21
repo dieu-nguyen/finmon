@@ -32,6 +32,13 @@ def _as_date(value: object) -> date:
     return date.fromisoformat(str(value)[:10])
 
 
+def _latest_stored_bar(db: Session) -> date | None:
+    """Newest daily_bar date. Group by ticker so the (ticker, date) index can answer it."""
+    newest = select(func.max(DailyBar.date).label("last_date")).group_by(DailyBar.ticker).subquery()
+    value = db.scalar(select(func.max(newest.c.last_date)))
+    return None if value is None else _as_date(value)
+
+
 def _calendar(db: Session, sessions: int) -> list[tuple[date, int]]:
     rows = db.execute(
         select(DailyBar.date, DailyBar.close)
@@ -192,8 +199,9 @@ def _industries(db: Session, dates: list[date]) -> list[MarketIndustryOut]:
 def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
     calendar = _calendar(db, sessions)
     window, prior = _window(calendar, sessions)
+    stored = _latest_stored_bar(db)
     if not window:
-        return MarketSummaryOut(sessions=sessions, as_of=None, index=MarketIndexOut(), days=[])
+        return MarketSummaryOut(sessions=sessions, as_of=stored, index=MarketIndexOut(), days=[])
 
     pairs: list[tuple[date, date | None]] = []
     previous = prior[0] if prior else None
@@ -215,7 +223,7 @@ def market_summary(db: Session, sessions: int) -> MarketSummaryOut:
         days.append(MarketDayOut(date=day, up=up, down=down, flat=flat, value=value))
     return MarketSummaryOut(
         sessions=sessions,
-        as_of=last_day,
+        as_of=stored or last_day,
         index=MarketIndexOut(
             close=_points(last),
             change=change,
