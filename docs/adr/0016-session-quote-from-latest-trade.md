@@ -19,7 +19,7 @@ The job writes `quote_snapshot.last` and today's `daily_bar` row with `source=qu
 
 Change is today's last price against the previous session's close. If there is no trade today, last equals that close and the change is 0%. The row shows the newest bar's volume. The market list sorts pinned names first, then that newest bar's volume, then ticker. Named scan results put pinned names first, then sort by the average volume of each hit ticker's 3 newest stored bars, descending, then ticker. The scan row still shows the newest bar's volume. That average is read only for the hit tickers, and it is not stored.
 
-Indexes still use `/price/ohlc` for the session day, because the trade endpoint is empty for an index. The 16:30 backfill is unchanged.
+Indexes still use `/price/ohlc` for the session day, because the trade endpoint is empty for an index. The poll starts with VNINDEX and VN30. If an index call fails, or DNSE returns no bar for today, that index is retried up to 3 times with a short wait. After the full pass, every ticker that still failed is tried once more. A name-resolution failure stops the pass, so an offline machine does not walk the rest of the list. The 16:30 backfill is unchanged.
 
 ## Consequences
 
