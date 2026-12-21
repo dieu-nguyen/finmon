@@ -4,10 +4,10 @@ import { api, type Bar, type PatternExample, type PatternLesson as PatternLesson
 import { DailyChart } from "../chart/DailyChart";
 import { markFrom } from "../chart/patternMarks";
 import { Banner, Button, EmptyState, PageLoading, formatDong } from "../design-system";
-import { PATTERN_GUIDE } from "../patterns/catalog";
+import { PATTERN_GUIDE, readFavoriteIds, writeFavoriteIds } from "../patterns/catalog";
 import { PATTERN_LESSONS } from "../patterns/lessons";
 import { PatternLangToggle } from "../patterns/PatternLangToggle";
-import { lessonCopy, readPatternLang, writePatternLang, type PatternLang } from "../patterns/patternLang";
+import { catalogCopy, lessonCopy, readPatternLang, writePatternLang, type PatternLang } from "../patterns/patternLang";
 import { PATTERN_VI } from "../patterns/patternVi";
 import { PatternSchematic } from "../patterns/schematic";
 
@@ -135,7 +135,9 @@ export function PatternLesson() {
   const [err, setErr] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
+  const [favorites, setFavorites] = useState<string[]>(() => readFavoriteIds());
   const copy = lessonCopy(lang, patternId);
+  const actions = catalogCopy(lang);
   const vi = lang === "vi" && pattern ? PATTERN_VI[pattern.id] ?? null : null;
   const lessonText = pattern ? PATTERN_LESSONS[pattern.id] : null;
   const name = vi?.name ?? pattern?.name ?? "";
@@ -170,6 +172,17 @@ export function PatternLesson() {
     );
   }
 
+  const patternIdSafe = pattern.id;
+  const favorite = favorites.includes(patternIdSafe);
+
+  function toggleFavorite() {
+    setFavorites((current) => {
+      const next = current.includes(patternIdSafe) ? current.filter((item) => item !== patternIdSafe) : [...current, patternIdSafe];
+      writeFavoriteIds(next);
+      return next;
+    });
+  }
+
   function scan() {
     if (!pattern?.scan || scanning) return;
     setScanning(true);
@@ -191,7 +204,23 @@ export function PatternLesson() {
         </p>
         <PatternLangToggle lang={lang} onLang={changeLang} />
       </div>
-      <h1 className="page-title">{name}</h1>
+      <div className="pattern-lesson-title">
+        <h1 className="page-title">{name}</h1>
+        <div className="pattern-actions">
+          <Button
+            type="button"
+            variant={favorite ? "primary" : "ghost"}
+            aria-pressed={favorite}
+            aria-label={actions.favoriteLabel(name, favorite)}
+            onClick={toggleFavorite}
+          >
+            {favorite ? actions.favorited : actions.favorite}
+          </Button>
+          <Button type="button" variant="primary" disabled={!pattern.scan || scanning} aria-label={copy.scanLabel(name)} onClick={scan}>
+            {scanning ? copy.scanning : copy.scan}
+          </Button>
+        </div>
+      </div>
       {err ? <Banner kind="error">{err}</Banner> : null}
       <div className="pattern-lesson-intro">
         <PatternSchematic schematic={pattern.schematic} label={copy.schematic(name)} />
@@ -266,11 +295,6 @@ export function PatternLesson() {
           <EmptyState text={copy.noVideo} />
         ) : null}
       </section>
-      <div className="pattern-actions">
-        <Button type="button" variant="primary" disabled={!pattern.scan || scanning} aria-label={copy.scanLabel(name)} onClick={scan}>
-          {scanning ? copy.scanning : copy.scan}
-        </Button>
-      </div>
     </div>
   );
 }

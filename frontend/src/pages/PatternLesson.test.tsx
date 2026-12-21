@@ -74,6 +74,8 @@ describe("Pattern lesson", () => {
 
     renderLesson();
     expect(screen.getByRole("heading", { name: "Double bottom" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Favorite Double bottom" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Scan Double bottom" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What it means" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Trend" })).toBeInTheDocument();
     expect(screen.getByText(/reversal/)).toBeInTheDocument();
@@ -108,6 +110,7 @@ describe("Pattern lesson", () => {
     expect(screen.getByRole("heading", { name: "Xu hướng" })).toBeInTheDocument();
     expect(screen.getByText(/đảo chiều/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Quét Hai đáy" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Yêu thích Hai đáy" })).toBeInTheDocument();
     first.unmount();
 
     renderLesson();
@@ -137,5 +140,26 @@ describe("Pattern lesson", () => {
     expect(screen.getByRole("heading", { name: "Cờ tăng" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Ý nghĩa" })).toBeInTheDocument();
     expect(screen.getByText(/tiếp diễn nhịp tăng/)).toBeInTheDocument();
+  });
+
+  it("favorites the lesson and keeps that choice for the catalog", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: RequestInfo) => {
+        const url = String(input);
+        if (url === "/api/pattern-lessons/double_bottom") {
+          return Promise.resolve({
+            ok: true,
+            json: async () => ({ pattern: "double_bottom", examples: [], video: null }),
+          } as Response);
+        }
+        return Promise.reject(new Error(url));
+      }),
+    );
+
+    renderLesson();
+    fireEvent.click(screen.getByRole("button", { name: "Favorite Double bottom" }));
+    expect(screen.getByRole("button", { name: "Favorited Double bottom" })).toHaveAttribute("aria-pressed", "true");
+    expect(JSON.parse(localStorage.getItem("finmon.pattern-favorites") ?? "[]")).toEqual(["double_bottom"]);
   });
 });

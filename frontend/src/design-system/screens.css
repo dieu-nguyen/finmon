@@ -1547,6 +1547,15 @@ body.nav-resizing { cursor: col-resize; user-select: none; }
 .pattern-lesson-back {
   margin: 0;
 }
+.pattern-lesson-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.pattern-lesson-title .page-title {
+  margin: 0;
+}
 .pattern-lesson h2 {
   margin: 0 0 6px;
   font-size: var(--fs-md);

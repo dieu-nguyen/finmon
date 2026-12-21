@@ -9,7 +9,7 @@ ADR 0009 made the Patterns page a catalog of cards: schematic, short shape, how 
 
 ## Decision
 
-Each pattern opens its own education page at `/patterns/{id}`. The page explains the pattern, the trend it follows, when to use it, and how to read forming versus confirmed. Favorite stays on the catalog. Scan stays available on the lesson.
+Each pattern opens its own education page at `/patterns/{id}`. The page explains the pattern, the trend it follows, when to use it, and how to read forming versus confirmed. Favorite and Scan sit next to the pattern name at the top of the lesson. Favorite uses the same stored list as the catalog, so a favorite marked on the lesson also pins that card on the Patterns page.
 
 History examples come from a one-time walk of stored daily bars. The walk uses the same detector as the live scan, on earlier windows, and stores each distinct shape in `pattern_history_hit`. Those rows are separate from `scan_hit`. The lesson shows at most two examples. When both states exist, one is forming and one is confirmed. Each chart has a short note of the two lows, the neckline, and whether that match was forming or confirmed. How those two rows are chosen and kept is in `docs/adr/0019-pattern-lesson-picks.md`. The walk is not part of the market scan, backfill, or the 30-minute job.
 
