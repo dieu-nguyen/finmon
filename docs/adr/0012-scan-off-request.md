@@ -1,6 +1,6 @@
 # 0012. A market scan returns before scoring finishes
 
-Status: accepted
+Status: superseded by `docs/adr/0022-cron-dispatcher-jobs.md` for market-wide named scans (finmon v2)
 Date: 2026-10-17
 
 ## Context

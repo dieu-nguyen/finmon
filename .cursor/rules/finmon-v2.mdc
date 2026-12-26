@@ -1,0 +1,13 @@
+---
+description: finmon v2 is the target deployable app in finmon-v2/
+globs: finmon-v2/**
+alwaysApply: false
+---
+
+# finmon v2
+
+New feature work for production deployment targets `finmon-v2/` (single Node app, Hostinger). Keep `backend/` and `frontend/` only for v1 maintenance until cutover.
+
+Architecture and ADRs: `docs/finmon-v2-architecture.md`, `docs/adr/0020-*` through `0026-*`.
+
+Hostinger: no always-on workers, 120 s HTTP limit, cron via `dist/cron.js`. Company data uses direct VietCap HTTP, not vnstock-js.
