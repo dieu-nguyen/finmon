@@ -33,11 +33,9 @@ export type LessonCopy = {
   video: string;
   videoNote: string;
   scan: string;
-  scanning: string;
   noExamples: string;
   noVideo: string;
   loadFailed: string;
-  scanFailed: string;
   noBars: (ticker: string) => string;
   example: (ticker: string) => string;
   schematic: (name: string) => string;
@@ -58,16 +56,14 @@ const EN: LessonCopy = {
   score: "Score",
   video: "Video",
   videoNote: "The video is from YouTube and can use different rules from this app.",
-  scan: "Scan",
-  scanning: "Scanning",
+  scan: "View matches",
   noExamples: "No history examples stored yet",
   noVideo: "No video chosen yet",
   loadFailed: "Could not load this lesson",
-  scanFailed: "Scan failed",
   noBars: (ticker) => `No daily bars for ${ticker}`,
   example: (ticker) => `${ticker} example`,
   schematic: (name) => `${name} schematic`,
-  scanLabel: (name) => `Scan ${name}`,
+  scanLabel: (name) => `View ${name} matches`,
 };
 
 const VI: LessonCopy = {
@@ -84,16 +80,14 @@ const VI: LessonCopy = {
   score: "Điểm",
   video: "Video",
   videoNote: "Video lấy từ YouTube và có thể dùng quy tắc khác với ứng dụng này.",
-  scan: "Quét",
-  scanning: "Đang quét",
+  scan: "Xem kết quả",
   noExamples: "Chưa có ví dụ lịch sử",
   noVideo: "Chưa chọn video",
   loadFailed: "Không tải được bài này",
-  scanFailed: "Quét thất bại",
   noBars: (ticker) => `Không có nến ngày cho ${ticker}`,
   example: (ticker) => `ví dụ ${ticker}`,
   schematic: (name) => `Sơ đồ ${name}`,
-  scanLabel: (name) => `Quét ${name}`,
+  scanLabel: (name) => `Xem kết quả ${name}`,
 };
 
 export function lessonCopy(lang: PatternLang, _patternId?: string): LessonCopy {
@@ -111,8 +105,6 @@ export type CatalogCopy = {
   favorite: string;
   favorited: string;
   scan: string;
-  scanning: string;
-  scanFailed: string;
   noMatch: string;
   unavailable: string;
   favoriteLabel: (name: string, on: boolean) => string;
@@ -129,13 +121,11 @@ const CATALOG_EN: CatalogCopy = {
   howToRead: "How to read. ",
   favorite: "Favorite",
   favorited: "Favorited",
-  scan: "Scan",
-  scanning: "Scanning",
-  scanFailed: "Scan failed",
+  scan: "View matches",
   noMatch: "No patterns match",
   unavailable: "Not available yet",
   favoriteLabel: (name, on) => (on ? `Favorited ${name}` : `Favorite ${name}`),
-  scanLabel: (name) => `Scan ${name}`,
+  scanLabel: (name) => `View ${name} matches`,
   schematic: (name) => `${name} schematic`,
 };
 
@@ -148,13 +138,11 @@ const CATALOG_VI: CatalogCopy = {
   howToRead: "Cách đọc. ",
   favorite: "Yêu thích",
   favorited: "Đã yêu thích",
-  scan: "Quét",
-  scanning: "Đang quét",
-  scanFailed: "Quét thất bại",
+  scan: "Xem kết quả",
   noMatch: "Không có mẫu hình khớp",
   unavailable: "Chưa dùng được",
   favoriteLabel: (name, on) => (on ? `Đã yêu thích ${name}` : `Yêu thích ${name}`),
-  scanLabel: (name) => `Quét ${name}`,
+  scanLabel: (name) => `Xem kết quả ${name}`,
   schematic: (name) => `Sơ đồ ${name}`,
 };
 

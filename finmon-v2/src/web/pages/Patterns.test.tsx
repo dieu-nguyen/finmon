@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PATTERN_GUIDE } from "../patterns/catalog";
@@ -56,14 +56,14 @@ describe("Patterns catalog", () => {
     localStorage.clear();
   });
 
-  it("lists all 23 patterns and enables Scan for each of them", () => {
+  it("lists all 23 patterns and enables View matches for each of them", () => {
     renderPage();
     expect(PATTERN_GUIDE.map((pattern) => pattern.id).sort()).toEqual([...IMPLEMENTED].sort());
     for (const id of IMPLEMENTED) {
       const pattern = PATTERN_GUIDE.find((row) => row.id === id);
       expect(pattern?.scan).toBe(true);
       expect(screen.getByRole("article", { name: pattern?.name })).toBeInTheDocument();
-      const button = screen.getByRole("button", { name: `Scan ${pattern?.name}` });
+      const button = screen.getByRole("button", { name: `View ${pattern?.name} matches` });
       expect(button).toBeEnabled();
       expect(screen.getByRole("article", { name: pattern?.name }).querySelector(".pattern-scan-note")).toBeNull();
     }
@@ -100,7 +100,7 @@ describe("Patterns catalog", () => {
     expect(names()[1]).toBe("Double bottom");
   });
 
-  it("enables Scan for every pattern in the catalog", () => {
+  it("enables View matches for every pattern in the catalog", () => {
     const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
     renderPage();
@@ -108,9 +108,9 @@ describe("Patterns catalog", () => {
     expect(PATTERN_GUIDE.length).toBeGreaterThanOrEqual(20);
     for (const pattern of PATTERN_GUIDE) {
       expect(pattern.scan, pattern.id).toBe(true);
-      const button = screen.getByRole("button", { name: `Scan ${pattern.name}` });
+      const button = screen.getByRole("button", { name: `View ${pattern.name} matches` });
       expect(button).toBeEnabled();
-      expect(button).toHaveTextContent("Scan");
+      expect(button).toHaveTextContent("View matches");
       expect(screen.getByRole("article", { name: pattern.name }).querySelector(".pattern-scan-note")).toBeNull();
     }
   });
@@ -131,22 +131,13 @@ describe("Patterns catalog", () => {
     expect(screen.getByRole("heading", { name: "Pattern lesson" })).toBeInTheDocument();
   });
 
-  it("starts one market scan for double bottom and opens the Scans result", async () => {
-    const fetchMock = vi.fn((input: RequestInfo, init?: RequestInit) => {
-      expect(String(input)).toBe("/api/named-scans");
-      expect(init?.method).toBe("POST");
-      expect(JSON.parse(String(init?.body))).toEqual({ patterns: ["double_bottom"], scope: "all", tickers: [] });
-      return Promise.resolve({
-        ok: true,
-        json: async () => ({ as_of: "2026-09-28", patterns: ["double_bottom"], scope: "all", tickers: [], hits: [] }),
-      } as Response);
-    });
+  it("opens the Scans match list without starting a scan", async () => {
+    const fetchMock = vi.fn();
     vi.stubGlobal("fetch", fetchMock);
 
     renderPage();
-    expect(fetchMock).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Scan Double bottom" }));
+    fireEvent.click(screen.getByRole("button", { name: "View Double bottom matches" }));
     expect(await screen.findByRole("heading", { name: "Scans result" })).toBeInTheDocument();
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

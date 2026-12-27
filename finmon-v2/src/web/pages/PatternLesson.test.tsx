@@ -75,7 +75,7 @@ describe("Pattern lesson", () => {
     renderLesson();
     expect(screen.getByRole("heading", { name: "Double bottom" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Favorite Double bottom" })).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Scan Double bottom" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "View Double bottom matches" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "What it means" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Trend" })).toBeInTheDocument();
     expect(screen.getByText(/reversal/)).toBeInTheDocument();
@@ -109,7 +109,7 @@ describe("Pattern lesson", () => {
     expect(screen.getByRole("heading", { name: "Ý nghĩa" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Xu hướng" })).toBeInTheDocument();
     expect(screen.getByText(/đảo chiều/)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Quét Hai đáy" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Xem kết quả Hai đáy" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yêu thích Hai đáy" })).toBeInTheDocument();
     first.unmount();
 

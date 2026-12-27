@@ -133,7 +133,6 @@ export function PatternLesson() {
   const pattern = PATTERN_GUIDE.find((row) => row.id === patternId);
   const [lesson, setLesson] = useState<PatternLessonBody | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [scanning, setScanning] = useState(false);
   const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
   const [favorites, setFavorites] = useState<string[]>(() => readFavoriteIds());
   const copy = lessonCopy(lang, patternId);
@@ -183,17 +182,8 @@ export function PatternLesson() {
     });
   }
 
-  function scan() {
-    if (!pattern?.scan || scanning) return;
-    setScanning(true);
-    setErr(null);
-    api
-      .runNamedScan({ patterns: [pattern.id], scope: "all", tickers: [] })
-      .then(() => navigate("/scans"))
-      .catch(() => {
-        setErr(copy.scanFailed);
-        setScanning(false);
-      });
+  function viewMatches() {
+    if (pattern?.scan) navigate("/scans");
   }
 
   return (
@@ -216,8 +206,8 @@ export function PatternLesson() {
           >
             {favorite ? actions.favorited : actions.favorite}
           </Button>
-          <Button type="button" variant="primary" disabled={!pattern.scan || scanning} aria-label={copy.scanLabel(name)} onClick={scan}>
-            {scanning ? copy.scanning : copy.scan}
+          <Button type="button" variant="primary" disabled={!pattern.scan} aria-label={copy.scanLabel(name)} onClick={viewMatches}>
+            {copy.scan}
           </Button>
         </div>
       </div>

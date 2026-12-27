@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api } from "../api";
-import { Banner, Button, EmptyState, Input } from "../design-system";
+import { Button, EmptyState, Input } from "../design-system";
 import { readFavoriteIds, visiblePatterns, writeFavoriteIds, type PatternGuide } from "../patterns/catalog";
 import { PatternLangToggle } from "../patterns/PatternLangToggle";
 import { catalogCopy, readPatternLang, writePatternLang, type PatternLang } from "../patterns/patternLang";
@@ -12,8 +11,6 @@ export function Patterns() {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const [favorites, setFavorites] = useState<string[]>(() => readFavoriteIds());
-  const [scanning, setScanning] = useState<string | null>(null);
-  const [err, setErr] = useState<string | null>(null);
   const [lang, setLang] = useState<PatternLang>(() => readPatternLang());
   const copy = catalogCopy(lang);
   const visible = visiblePatterns(query, favorites, (pattern) => {
@@ -34,18 +31,9 @@ export function Patterns() {
     });
   }
 
-  function scan(pattern: PatternGuide) {
-    if (!pattern.scan || scanning) return;
-    setScanning(pattern.id);
-    setErr(null);
-    // One call to the existing market scan. That API already sends the single Telegram message.
-    api
-      .runNamedScan({ patterns: [pattern.id], scope: "all", tickers: [] })
-      .then(() => navigate("/scans"))
-      .catch(() => {
-        setErr(catalogCopy(lang).scanFailed);
-        setScanning(null);
-      });
+  function viewMatches(pattern: PatternGuide) {
+    if (!pattern.scan) return;
+    navigate("/scans");
   }
 
   return (
@@ -65,7 +53,6 @@ export function Patterns() {
           onChange={(event) => setQuery(event.target.value)}
         />
       </div>
-      {err ? <Banner kind="error">{err}</Banner> : null}
       {visible.length === 0 ? <EmptyState text={copy.noMatch} /> : null}
       <div className="pattern-grid">
         {visible.map((pattern) => {
@@ -106,13 +93,13 @@ export function Patterns() {
                   <Button
                     type="button"
                     variant={unavailable ? "ghost" : "primary"}
-                    disabled={unavailable || scanning !== null}
+                    disabled={unavailable}
                     aria-label={copy.scanLabel(name)}
                     aria-describedby={unavailable ? `${pattern.id}-scan-note` : undefined}
                     style={unavailable ? { color: "var(--text-muted)", background: "var(--bg)", borderColor: "var(--border)" } : undefined}
-                    onClick={() => scan(pattern)}
+                    onClick={() => viewMatches(pattern)}
                   >
-                    {scanning === pattern.id ? copy.scanning : copy.scan}
+                    {copy.scan}
                   </Button>
                   {unavailable ? (
                     <span className="pattern-scan-note" id={`${pattern.id}-scan-note`}>

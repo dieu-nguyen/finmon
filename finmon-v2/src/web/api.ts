@@ -301,12 +301,9 @@ export const api = {
     req<Record<string, unknown>>(`/api/symbols/${ticker}/company/statements`, init),
   patterns: () => req<Pattern[]>("/api/patterns"),
   patternHits: (id: number, query = "", init?: RequestInit) => req<PatternHits>(`/api/patterns/${id}/hits${query}`, init),
-  scanLookalike: (id: number) => req<PatternHits>(`/api/patterns/${id}/scan`, { method: "POST" }),
   patternCatalog: (init?: RequestInit) => req<PatternCatalogItem[]>("/api/pattern-catalog", init),
   namedScan: (init?: RequestInit) => req<NamedScan>("/api/named-scans", init),
   namedMatchList: (query: string, init?: RequestInit) => req<NamedScan>(`/api/named-scans${query}`, init),
-  runNamedScan: (body: { patterns: string[]; scope: "all" | "subset"; tickers?: string[] }) =>
-    req<NamedScan>("/api/named-scans", { method: "POST", body: JSON.stringify(body) }),
   patternLesson: (pattern: string, init?: RequestInit) => req<PatternLesson>(`/api/pattern-lessons/${encodeURIComponent(pattern)}`, init),
   namedPatterns: (ticker: string, init?: RequestInit) =>
     req<NamedCheck>(`/api/symbols/${encodeURIComponent(ticker)}/named-patterns`, init),
