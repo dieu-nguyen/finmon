@@ -1,0 +1,59 @@
+:root {
+  color-scheme: light;
+  --bg: #f9f9f9;
+  --bg-elev: #ffffff;
+  --bg-hover: #eeeeee;
+  --bg-selected: #e5deff;
+  --border: #c9c4d7;
+  --text: #1a1c1c;
+  --text-muted: #484554;
+  --text-faint: #797586;
+  --up: #004e2d;
+  --up-soft: #98f6bb;
+  --down: #ba1a1a;
+  --down-soft: #ffdad6;
+  --warn: #8a5a00;
+  --accent: #5b3fd4;
+  --accent-ink: #431ebc;
+  --on-accent: #ffffff;
+  --accent-muted: #e5deff;
+  --overlay: #1a1c1c66;
+  --font-ui: "IBM Plex Sans", "Noto Sans", sans-serif;
+  --font-num: "IBM Plex Sans", "Noto Sans", sans-serif;
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 15px;
+  --fs-xl: 24px;
+  --lh: 1.4;
+  --fw-reg: 400;
+  --fw-med: 500;
+  --fw-bold: 600;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 28px;
+  --space-8: 32px;
+  --radius: 8px;
+  --radius-sm: 4px;
+  --control-h: 32px;
+  --row-h: 36px;
+  --nav-w: 224px;
+}
+
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-ui);
+  font-size: var(--fs-md);
+  line-height: var(--lh);
+  font-variant-numeric: tabular-nums;
+  min-width: 1200px;
+}
+button, input, select, textarea { font-family: inherit; color: inherit; }
+a { color: var(--accent-ink); }

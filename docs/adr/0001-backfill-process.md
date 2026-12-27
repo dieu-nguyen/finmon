@@ -1,6 +1,6 @@
 # 0001. History backfill is its own process
 
-Status: accepted
+Status: superseded by `docs/adr/0022-cron-dispatcher-jobs.md` (finmon v2)
 Date: 2026-09-28
 
 ## Context

@@ -1,6 +1,6 @@
 # 0007. Both pattern scans are manual
 
-Status: accepted
+Status: superseded by `docs/adr/0022-cron-dispatcher-jobs.md` for daily named and look-alike scheduling (finmon v2)
 Date: 2026-10-06
 
 The sentence below that each screen shows its own last stored result is superseded by `docs/adr/0008-mixed-scan-results.md`. Named screens read one combined list.

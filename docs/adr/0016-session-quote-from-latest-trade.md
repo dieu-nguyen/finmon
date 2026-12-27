@@ -1,6 +1,6 @@
 # 0016. Today's session candle comes from the latest trade
 
-Status: accepted
+Status: accepted (quote-clock process superseded by `docs/adr/0022-cron-dispatcher-jobs.md`; trade/latest rules still apply in v2)
 Date: 2026-12-18
 
 ## Context
