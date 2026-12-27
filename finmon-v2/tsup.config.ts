@@ -1,11 +1,11 @@
 import { defineConfig } from "tsup";
 
 export default defineConfig({
-  entry: ["src/server/index.ts", "src/server/cron.ts"],
+  entry: { server: "src/server/index.ts", cron: "src/server/cron.ts" },
   format: ["esm"],
   target: "node22",
   outDir: "dist",
-  clean: true,
+  clean: false,
   splitting: false,
   sourcemap: true,
   dts: false,

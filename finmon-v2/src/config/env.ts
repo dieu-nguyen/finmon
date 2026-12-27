@@ -34,5 +34,5 @@ export function loadEnv(): Env {
     throw new Error(`Invalid environment: ${parsed.error.message}`);
   }
   cached = parsed.data;
-  return cached.data;
+  return cached;
 }

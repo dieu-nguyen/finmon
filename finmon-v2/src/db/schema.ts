@@ -291,6 +291,9 @@ export const user = mysqlTable("user", {
   updatedAt: datetime("updatedAt").notNull(),
   role: mysqlEnum("role", ["user", "admin"]).notNull().default("user"),
   status: mysqlEnum("status", ["active", "deactivated"]).notNull().default("active"),
+  banned: boolean("banned").default(false),
+  banReason: text("banReason"),
+  banExpires: datetime("banExpires"),
 });
 
 export const session = mysqlTable("session", {
@@ -302,6 +305,7 @@ export const session = mysqlTable("session", {
   userAgent: text("userAgent"),
   createdAt: datetime("createdAt").notNull(),
   updatedAt: datetime("updatedAt").notNull(),
+  impersonatedBy: varchar("impersonatedBy", { length: 36 }),
 });
 
 export const account = mysqlTable("account", {
