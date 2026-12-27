@@ -33,7 +33,8 @@ export function createAuth(env: Env) {
     socialProviders: google ? { google } : {},
     session: {
       expiresIn: 60 * 60 * 24 * 30,
-      cookieCache: { enabled: true },
+      // Role changes and deactivation must apply on the next request, so sessions are read from the database every time.
+      cookieCache: { enabled: false },
     },
     plugins: [
       admin({

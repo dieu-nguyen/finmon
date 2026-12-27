@@ -19,7 +19,7 @@ export type MarketSummary = {
 };
 
 function points(stored: number): number {
-  return Math.round(stored / 100) / 1;
+  return Math.round(stored) / 100;
 }
 
 function asDate(value: unknown): string {
@@ -29,7 +29,7 @@ function asDate(value: unknown): string {
 
 function move(last: number, previous: number | null): { change: number | null; change_pct: number | null } {
   if (previous == null) return { change: null, change_pct: null };
-  const change = Math.round((last - previous) / 100) / 1;
+  const change = Math.round(last - previous) / 100;
   const change_pct = previous === 0 ? null : Math.round(((last - previous) / previous) * 10000) / 100;
   return { change, change_pct };
 }

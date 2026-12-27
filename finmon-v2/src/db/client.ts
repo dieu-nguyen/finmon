@@ -9,7 +9,8 @@ let db: ReturnType<typeof drizzle> | null = null;
 export function getPool(): mysql.Pool {
   if (!pool) {
     const env = loadEnv();
-    pool = mysql.createPool(env.DATABASE_URL);
+    // v1 stores naive UTC datetimes, and DATE columns are calendar days that must not shift with the server timezone.
+    pool = mysql.createPool({ uri: env.DATABASE_URL, timezone: "Z", dateStrings: ["DATE"] });
   }
   return pool;
 }
