@@ -1,28 +1,19 @@
 import { randomUUID } from "node:crypto";
 import type { FastifyInstance } from "fastify";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { marketSummary } from "../core/marketSummary.js";
-import { VietcapClient } from "../clients/vietcap.js";
 import type { Env } from "../config/env.js";
 import { getDb } from "../db/client.js";
-import {
-  appConfig,
-  companyCache,
-  dailyBar,
-  featureFlag,
-  jobRequest,
-  jobRun,
-  patternDef,
-  priceAlert,
-  symbol,
-  user,
-  userTelegram,
-  userWatchlistItem,
-} from "../db/schema.js";
-import { lastAndPrev, listSymbols, userWatchlist } from "../services/symbols.js";
+import { appConfig, featureFlag, jobRequest, jobRun, priceAlert, user, userTelegram } from "../db/schema.js";
 import type { Auth } from "./auth.js";
 import { flagAllows, loadFeatureFlags } from "./flags.js";
+import { httpError } from "./http.js";
 import { takeToken } from "./rateLimit.js";
+import { registerAnnotationRoutes } from "./routes/annotations.js";
+import { registerCompanyRoutes } from "./routes/company.js";
+import { registerPaperRoutes } from "./routes/paper.js";
+import { registerPatternRoutes } from "./routes/patterns.js";
+import { registerSymbolRoutes } from "./routes/symbols.js";
 import { getSessionUser, requireAdmin, requireUser } from "./session.js";
 
 type AuthedRequest = { finmonUser: { id: string; email: string; role: string; status: string } };
@@ -106,131 +97,32 @@ export async function registerRoutes(app: FastifyInstance, auth: Auth, env: Env)
     return marketSummary(30);
   });
 
-  app.get("/api/symbols", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    await requireFlag(u, "symbols");
-    const q = request.query as Record<string, string | undefined>;
-    return listSymbols({
-      userId: u.id,
-      type: q.type ?? "stock",
-      board: q.board,
-      q: q.q,
-      watchlistOnly: q.watchlist === "1",
-      limit: Math.min(Number(q.limit ?? 50), 50),
-      offset: Number(q.offset ?? 0),
-    });
-  });
-
-  app.get("/api/symbols/:ticker", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    await requireFlag(u, "symbols");
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    const db = getDb();
-    const [row] = await db.select().from(symbol).where(eq(symbol.ticker, ticker)).limit(1);
-    if (!row) throw Object.assign(new Error("not found"), { statusCode: 404 });
-    const pinned = (await userWatchlist(u.id)).has(ticker);
-    const prices = await lastAndPrev(ticker);
-    return {
-      ...row,
-      last: prices.last,
-      change: prices.prev != null && prices.last != null ? ((prices.last - prices.prev) / prices.prev) * 100 : null,
-      volume: prices.volume,
-      watchlist: pinned,
-    };
-  });
-
-  app.get("/api/symbols/:ticker/bars", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    await requireFlag(u, "symbols");
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    const q = request.query as Record<string, string | undefined>;
-    const db = getDb();
-    if (q.from && q.to) {
-      const rows = await db
-        .select()
-        .from(dailyBar)
-        .where(and(eq(dailyBar.ticker, ticker), sql`${dailyBar.date} >= ${q.from} AND ${dailyBar.date} <= ${q.to}`))
-        .orderBy(asc(dailyBar.date));
-      return rows.map(barOut);
-    }
-    const months = Number(q.months ?? 24);
-    const rows = await db
-      .select()
-      .from(dailyBar)
-      .where(eq(dailyBar.ticker, ticker))
-      .orderBy(desc(dailyBar.date))
-      .limit(months * 22);
-    return [...rows].reverse().map(barOut);
-  });
-
-  app.get("/api/watchlist", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    const rows = await getDb()
-      .select()
-      .from(userWatchlistItem)
-      .where(eq(userWatchlistItem.userId, u.id))
-      .orderBy(asc(userWatchlistItem.position));
-    return rows.map((r) => r.ticker);
-  });
-
-  app.post("/api/watchlist/:ticker", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    const db = getDb();
-    const existing = await db
-      .select()
-      .from(userWatchlistItem)
-      .where(and(eq(userWatchlistItem.userId, u.id), eq(userWatchlistItem.ticker, ticker)))
-      .limit(1);
-    if (!existing.length) {
-      const all = await db.select().from(userWatchlistItem).where(eq(userWatchlistItem.userId, u.id));
-      await db.insert(userWatchlistItem).values({ userId: u.id, ticker, position: all.length });
-    }
-    const prices = await lastAndPrev(ticker);
-    const [sym] = await db.select().from(symbol).where(eq(symbol.ticker, ticker)).limit(1);
-    return {
-      ticker,
-      name: sym?.name ?? ticker,
-      board: sym?.board ?? "",
-      type: sym?.type ?? "stock",
-      listed: sym?.listed ?? true,
-      last: prices.last,
-      change: prices.prev != null && prices.last != null ? ((prices.last - prices.prev) / prices.prev) * 100 : null,
-      volume: prices.volume,
-      watchlist: true,
-    };
-  });
-
-  app.delete("/api/watchlist/:ticker", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    await getDb()
-      .delete(userWatchlistItem)
-      .where(and(eq(userWatchlistItem.userId, u.id), eq(userWatchlistItem.ticker, ticker)));
-    return { status: "ok" };
-  });
-
   app.get("/api/alerts", async (request) => {
     const u = (request as AuthedRequest).finmonUser;
     await requireFlag(u, "alerts");
-    return getDb().select().from(priceAlert).where(eq(priceAlert.userId, u.id)).orderBy(desc(priceAlert.id));
+    const rows = await getDb().select().from(priceAlert).where(eq(priceAlert.userId, u.id)).orderBy(desc(priceAlert.id));
+    return rows.map(alertOut);
   });
 
   app.post("/api/alerts", async (request) => {
     const u = (request as AuthedRequest).finmonUser;
     await requireFlag(u, "alerts");
-    const body = request.body as { ticker: string; op: string; price: number; mode?: string; enabled?: boolean };
+    const body = (request.body ?? {}) as { ticker?: string; op?: string; price?: number; mode?: string; enabled?: boolean };
+    const ticker = String(body.ticker ?? "").trim().toUpperCase();
+    const price = Number(body.price);
+    const mode = body.mode ?? "once";
+    if (!ticker) throw httpError(400, "ticker is required");
+    if (body.op !== "gte" && body.op !== "lte") throw httpError(400, "invalid op");
+    if (mode !== "once" && mode !== "repeat") throw httpError(400, "invalid mode");
+    if (!Number.isInteger(price) || price <= 0) throw httpError(400, "invalid price");
     const db = getDb();
-    await db.insert(priceAlert).values({
-      userId: u.id,
-      ticker: body.ticker.toUpperCase(),
-      op: body.op,
-      price: body.price,
-      mode: body.mode ?? "once",
-      enabled: body.enabled ?? true,
-    });
-    const [row] = await db.select().from(priceAlert).where(eq(priceAlert.userId, u.id)).orderBy(desc(priceAlert.id)).limit(1);
-    return row;
+    const [res] = await db.insert(priceAlert).values({ userId: u.id, ticker, op: body.op, price, mode, enabled: body.enabled ?? true });
+    const [row] = await db
+      .select()
+      .from(priceAlert)
+      .where(and(eq(priceAlert.id, res.insertId), eq(priceAlert.userId, u.id)))
+      .limit(1);
+    return alertOut(row);
   });
 
   app.delete("/api/alerts/:alertId", async (request) => {
@@ -240,52 +132,11 @@ export async function registerRoutes(app: FastifyInstance, auth: Auth, env: Env)
     return { status: "ok" };
   });
 
-  app.get("/api/symbols/:ticker/company/profile", async (request) => {
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    const [row] = await getDb().select().from(companyCache).where(eq(companyCache.ticker, ticker)).limit(1);
-    const payload = (row?.payload ?? {}) as Record<string, unknown>;
-    return { ticker: payload.ticker ?? ticker, profile: payload.profile ?? {}, fetched_at: payload.profile_at ?? payload.fetched_at };
-  });
-
-  app.get("/api/symbols/:ticker/company/statements", async (request) => {
-    if (!takeToken("company", 30, 60_000)) throw Object.assign(new Error("rate limited"), { statusCode: 429 });
-    const ticker = (request.params as { ticker: string }).ticker.toUpperCase();
-    const db = getDb();
-    const [row] = await db.select().from(companyCache).where(eq(companyCache.ticker, ticker)).limit(1);
-    const payload = (row?.payload ?? {}) as Record<string, unknown>;
-    const fresh = row?.fetchedAt && Date.now() - row.fetchedAt.getTime() < 24 * 3600 * 1000;
-    if (fresh && payload.statements) {
-      return {
-        ticker,
-        statements: payload.statements,
-        ratios: payload.ratios ?? {},
-        fetched_at: payload.statements_at ?? payload.fetched_at,
-      };
-    }
-    const client = new VietcapClient();
-    const [sym] = await db.select().from(symbol).where(eq(symbol.ticker, ticker)).limit(1);
-    const loaded = await client.loadAll(ticker, sym?.board);
-    const merged: Record<string, unknown> = {
-      ...payload,
-      ...loaded,
-      statements_at: new Date().toISOString(),
-    };
-    const fetchedAt = new Date();
-    if (row) {
-      await db.update(companyCache).set({ payload: merged, fetchedAt }).where(eq(companyCache.ticker, ticker));
-    } else {
-      await db.insert(companyCache).values({ ticker, payload: merged, fetchedAt });
-    }
-    return { ticker, statements: loaded.statements, ratios: loaded.ratios, fetched_at: merged.statements_at };
-  });
-
-  app.get("/api/patterns", async (request) => {
-    const u = (request as AuthedRequest).finmonUser;
-    await requireFlag(u, "scans");
-    return getDb().select().from(patternDef).where(eq(patternDef.userId, u.id)).orderBy(desc(patternDef.id));
-  });
-
-  app.get("/api/named-scans", async () => ({ runs: [], hits: [] }));
+  registerSymbolRoutes(app, requireFlag);
+  registerAnnotationRoutes(app);
+  registerCompanyRoutes(app, requireFlag);
+  registerPatternRoutes(app, requireFlag);
+  registerPaperRoutes(app, requireFlag);
 
   app.get("/api/me/telegram", async (request) => {
     const u = (request as AuthedRequest).finmonUser;
@@ -360,6 +211,14 @@ export async function registerRoutes(app: FastifyInstance, auth: Auth, env: Env)
   });
 }
 
-function barOut(r: typeof dailyBar.$inferSelect) {
-  return { date: r.date, open: r.open, high: r.high, low: r.low, close: r.close, volume: r.volume, value: r.value };
+function alertOut(r: typeof priceAlert.$inferSelect) {
+  return {
+    id: r.id,
+    ticker: r.ticker,
+    op: r.op,
+    price: r.price,
+    mode: r.mode,
+    enabled: r.enabled,
+    last_fired_at: r.lastFiredAt ? new Date(r.lastFiredAt).toISOString() : null,
+  };
 }
