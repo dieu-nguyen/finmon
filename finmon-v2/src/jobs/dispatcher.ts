@@ -2,6 +2,7 @@ import type { Env } from "../config/env.js";
 import { getDb } from "../db/client.js";
 import { jobRequest, jobRun } from "../db/schema.js";
 import { asc, eq } from "drizzle-orm";
+import { executeLookalike } from "./scans.js";
 
 const ICT_OFFSET_MS = 7 * 60 * 60 * 1000;
 
@@ -57,6 +58,13 @@ export async function runDispatcher(_env: Env): Promise<void> {
 
   for (const req of pending) {
     await db.update(jobRequest).set({ status: "running", pickedAt: new Date() }).where(eq(jobRequest.id, req.id));
+    if (req.job === "lookalike_scan") {
+      const runId = Number((req.payload as { run_id?: unknown }).run_id);
+      const result = await executeLookalike(runId);
+      await logRun(req.job, "request", result.status === "failed" ? "failed" : "ok", `run ${runId}`, result);
+      await db.update(jobRequest).set({ status: result.status === "failed" ? "failed" : "done" }).where(eq(jobRequest.id, req.id));
+      continue;
+    }
     await logRun(req.job, "retry", "ok", `queued request ${req.id}`);
     await db.update(jobRequest).set({ status: "done" }).where(eq(jobRequest.id, req.id));
   }

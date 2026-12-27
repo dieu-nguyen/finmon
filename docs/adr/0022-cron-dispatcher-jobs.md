@@ -17,10 +17,14 @@ Jobs:
 - `eod_scan` after bars for the session date complete: named market scan, all enabled user look-alikes on shared windows, then pattern subscription Telegram
 - `company_profile` weekly, resumable
 
-Each run writes `job_run`. Admin retry and first run of a new look-alike insert `job_request` for the next tick. There is no public `/api/cron` URL; the script runs inside the hosting account.
+Each run writes `job_run`. Admin retry and first run of a new look-alike insert `job_request` for the next tick. Saving a look-alike stores an `accepted` `scan_run` and the queued request carries its run id, so the Scans page polls that run as before. There is no public `/api/cron` URL; the script runs inside the hosting account.
+
+Each tick is a fresh process: it closes its MySQL pool and exits, or ticks pile up. Scan windows rank only a calendar span that holds the needed sessions plus holiday room; a ticker with fewer sessions in that span reads its newest bars by index. Ranking full history takes minutes on the bar table and does not fit a tick.
+
+The symbol page one-ticker named check stays on request and scores inline: one window, the selected patterns, milliseconds.
 
 `eod_scan` replaces manual named scan triggers and supersedes scan-off-request for market-wide named scans.
 
 ## Consequences
 
-Supersedes automatic scheduling assumptions in `docs/adr/0001-backfill-process.md` and `docs/adr/0007-manual-pattern-scans.md` for EOD and daily scans. `docs/adr/0012-scan-off-request.md` is superseded for market scans. Symbol one-ticker checks may still run on request if kept. Build spec: `docs/finmon-v2-architecture.md`.
+Supersedes automatic scheduling assumptions in `docs/adr/0001-backfill-process.md` and `docs/adr/0007-manual-pattern-scans.md` for EOD and daily scans. `docs/adr/0012-scan-off-request.md` is superseded for market scans. Build spec: `docs/finmon-v2-architecture.md`.

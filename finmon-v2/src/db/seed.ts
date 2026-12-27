@@ -8,6 +8,7 @@ import {
   chartNote,
   drawing,
   featureFlag,
+  patternDef,
   plan,
   priceAlert,
   user,
@@ -72,12 +73,20 @@ async function main() {
 
   const notes = await db.select().from(pageNote);
   for (const n of notes) {
-    await db.insert(userPageNote).values({ userId: admin.id, ticker: n.ticker, body: n.body, updatedAt: n.updatedAt });
+    await db
+      .insert(userPageNote)
+      .values({ userId: admin.id, ticker: n.ticker, body: n.body, updatedAt: n.updatedAt })
+      .onDuplicateKeyUpdate({ set: { ticker: n.ticker } });
   }
 
   await db.update(priceAlert).set({ userId: admin.id }).where(isNull(priceAlert.userId));
   await db.update(drawing).set({ userId: admin.id }).where(isNull(drawing.userId));
   await db.update(chartNote).set({ userId: admin.id }).where(isNull(chartNote.userId));
+  // Named-scan runs hang off the shared "Named patterns" row, which stays ownerless.
+  await db
+    .update(patternDef)
+    .set({ userId: admin.id })
+    .where(and(isNull(patternDef.userId), eq(patternDef.kind, "lookalike")));
 
   const adminRow = await db.select().from(user).where(eq(user.email, adminEmail)).limit(1);
   if (adminRow[0] && adminRow[0].role !== "admin") {
